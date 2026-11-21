@@ -10,6 +10,7 @@ Dalla cartella del repository, con Node 18 o più recente:
 ```
 node prove/test-archivio.js
 node prove/test-piano.js
+node prove/test-testi.js
 ```
 
 `test-archivio.js` prova l'unione delle modifiche e la sincronizzazione con un finto GitHub in memoria: primo collegamento,
@@ -23,6 +24,10 @@ repository vuoto, file rovinato, LEGGIMI da aggiornare.
 - la sostituzione di una settimana con i pasti già mangiati che restano;
 - la lista della spesa e le preparazioni;
 - gli intervalli degli obiettivi e lo stato di ogni valore (in obiettivo, vicino, lontano), con il passaggio dagli obiettivi di prima.
+
+`test-piano.js` prova anche le 5 sezioni della spesa con l'ordine ricordato e i consigli, compreso lo shake proteico.
+
+`test-testi.js` controlla che nel codice non ci siano emoji e che ogni icona usata sia presente in `icone.js`.
 
 Alla fine ogni file scrive quante prove sono riuscite.
 

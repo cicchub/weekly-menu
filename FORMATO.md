@@ -60,8 +60,9 @@ Per un alimento che non c'è, ricava i valori per 100 g dalla foto della tabella
    - `foto`.
    
    Un alimento già in anagrafica non va rimesso tra i nuovi.
-10. **Il reparto** è uno di questi: Frutta e verdura, Pane e forno, Carne, Pesce, Salumi e formaggi, Latticini e uova, Surgelati,
-    Bevande, Altro, Dispensa. Serve a ordinare la lista della spesa: la dispensa va in fondo.
+10. **Il reparto** è una delle sezioni della lista della spesa, scritta esattamente così: «Frutta e verdura», «Pesce»,
+    «Salumi, formaggi, latticini e uova», «Carne», «Altro». Tutto quello che non rientra nelle prime quattro (pane,
+    pasta, riso, scatolame, surgelati, bevande, condimenti) va in «Altro».
 11. **La foto** è il link diretto a un'immagine (`https://…`): aprendolo deve comparire l'immagine, non una pagina.
     - **Prodotti con codice a barre**: usa l'immagine del prodotto di Open Food Facts, il campo `image_front_small_url` di
       `https://world.openfoodfacts.org/api/v2/product/<codice>.json`. È un link `https://images.openfoodfacts.org/…`.
@@ -459,14 +460,14 @@ I codici a barre dell'esempio sono finti: iniziano con 2, la serie dei codici a 
       "per_100g": {"kcal": 57, "proteine": 10, "carboidrati": 3.6, "grassi": 0.2, "fibre": 0},
       "porzione_g": 170,
       "confezione_g": 500,
-      "reparto": "Latticini e uova"
+      "reparto": "Salumi, formaggi, latticini e uova"
     },
     {
       "nome": "Fiocchi d'avena",
       "per_100g": {"kcal": 372, "proteine": 13.5, "carboidrati": 58.7, "grassi": 7, "fibre": 10},
       "porzione_g": 50,
       "confezione_g": 500,
-      "reparto": "Dispensa"
+      "reparto": "Altro"
     },
     {
       "nome": "Banana",
@@ -486,35 +487,35 @@ I codici a barre dell'esempio sono finti: iniziano con 2, la serie dei codici a 
       "per_100g": {"kcal": 603, "proteine": 22, "carboidrati": 4.6, "grassi": 55.3, "fibre": 12.7},
       "porzione_g": 25,
       "confezione_g": 200,
-      "reparto": "Dispensa"
+      "reparto": "Altro"
     },
     {
       "nome": "Uova",
       "per_100g": {"kcal": 128, "proteine": 12.4, "carboidrati": 0.7, "grassi": 8.7, "fibre": 0},
       "porzione_g": 60,
       "confezione_g": 360,
-      "reparto": "Latticini e uova"
+      "reparto": "Salumi, formaggi, latticini e uova"
     },
     {
       "nome": "Pane integrale",
       "per_100g": {"kcal": 240, "proteine": 9, "carboidrati": 42, "grassi": 3, "fibre": 6.5},
       "porzione_g": 60,
       "confezione_g": 400,
-      "reparto": "Pane e forno"
+      "reparto": "Altro"
     },
     {
       "nome": "Riso basmati",
       "per_100g": {"kcal": 350, "proteine": 8, "carboidrati": 77, "grassi": 0.8, "fibre": 1.5},
       "porzione_g": 80,
       "confezione_g": 1000,
-      "reparto": "Dispensa"
+      "reparto": "Altro"
     },
     {
       "nome": "Pasta integrale",
       "per_100g": {"kcal": 350, "proteine": 13, "carboidrati": 64, "grassi": 2.5, "fibre": 8},
       "porzione_g": 90,
       "confezione_g": 500,
-      "reparto": "Dispensa"
+      "reparto": "Altro"
     },
     {
       "nome": "Petto di pollo",
@@ -536,7 +537,7 @@ I codici a barre dell'esempio sono finti: iniziano con 2, la serie dei codici a 
       "per_100g": {"kcal": 103, "proteine": 24, "carboidrati": 0, "grassi": 0.8, "fibre": 0},
       "porzione_g": 80,
       "confezione_g": 240,
-      "reparto": "Dispensa"
+      "reparto": "Altro"
     },
     {
       "nome": "Zucchine",
@@ -549,28 +550,28 @@ I codici a barre dell'esempio sono finti: iniziano con 2, la serie dei codici a 
       "per_100g": {"kcal": 23, "proteine": 2.9, "carboidrati": 1.4, "grassi": 0.4, "fibre": 2.2},
       "porzione_g": 200,
       "confezione_g": 750,
-      "reparto": "Surgelati"
+      "reparto": "Altro"
     },
     {
       "nome": "Fiocchi di latte",
       "per_100g": {"kcal": 97, "proteine": 11, "carboidrati": 3, "grassi": 4.5, "fibre": 0},
       "porzione_g": 150,
       "confezione_g": 200,
-      "reparto": "Latticini e uova"
+      "reparto": "Salumi, formaggi, latticini e uova"
     },
     {
       "nome": "Ceci cotti",
       "per_100g": {"kcal": 120, "proteine": 7, "carboidrati": 14, "grassi": 2.5, "fibre": 6},
       "porzione_g": 150,
       "confezione_g": 240,
-      "reparto": "Dispensa"
+      "reparto": "Altro"
     },
     {
       "nome": "Olio extravergine d'oliva",
       "per_100g": {"kcal": 899, "proteine": 0, "carboidrati": 0, "grassi": 99.9, "fibre": 0},
       "porzione_g": 10,
       "confezione_g": 920,
-      "reparto": "Dispensa"
+      "reparto": "Altro"
     }
   ]
 }

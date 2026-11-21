@@ -17,7 +17,15 @@ const PASTI = [
   { id: 'cena', nome: 'Cena', ora: '20:00' },
 ];
 const ID_PASTI = PASTI.map((p) => p.id);
-const REPARTI = ['Frutta e verdura', 'Pane e forno', 'Carne', 'Pesce', 'Salumi e formaggi', 'Latticini e uova', 'Surgelati', 'Bevande', 'Altro', 'Dispensa'];
+/* i reparti sono le sezioni della lista della spesa, nell'ordine del supermercato */
+const BANCO = 'Salumi, formaggi, latticini e uova';
+const REPARTI = ['Frutta e verdura', 'Pesce', BANCO, 'Carne', 'Altro'];
+/* i nomi di prima e quelli che Claude potrebbe ancora usare */
+const ALIAS_REPARTI = {
+  'frutta': 'Frutta e verdura', 'verdura': 'Frutta e verdura', 'ortofrutta': 'Frutta e verdura',
+  'salumi e formaggi': BANCO, 'latticini e uova': BANCO, 'salumi': BANCO, 'formaggi': BANCO, 'latticini': BANCO, 'uova': BANCO, 'latticini e formaggi': BANCO,
+  'dispensa': 'Altro', 'pane e forno': 'Altro', 'surgelati': 'Altro', 'bevande': 'Altro', 'carne e salumi': 'Carne',
+};
 /* gli obiettivi sono intervalli: dentro è «in obiettivo»; fuori di poco è «vicino» e va bene così; oltre è «lontano».
    «Di poco» vuol dire fino a VICINO.kcal_percento per le calorie e VICINO.macro_percento per i macro, sul limite superato */
 const VICINO = { kcal_percento: 5, macro_percento: 10 };
@@ -272,7 +280,7 @@ function analizza(testo, ctx) {
     if (per.kcal > 20 && Math.abs(stima - per.kcal) > per.kcal * 0.25 + 15) avv(qui + ': calorie e macro non tornano tra loro (' + per.kcal + ' kcal dichiarate, circa ' + Math.round(stima) + ' dai macro).');
     const pos = (x, campo) => { if (x === undefined || x === null) return null; if (!numero(x) || x <= 0) { avv(qui + ': "' + campo + '" non è valido, lo ignoro.'); return null; } return x; };
     let reparto = typeof n.reparto === 'string' && n.reparto.trim() ? n.reparto.trim() : null;
-    if (reparto) { const r = REPARTI.find((x) => normalizza(x) === normalizza(reparto)); if (r) reparto = r; else avv(qui + ': il reparto «' + reparto + '» non è tra quelli previsti: lo metto in «Altro».'); if (!r) reparto = 'Altro'; }
+    if (reparto) { if (!repartoNoto(reparto)) avv(qui + ': il reparto «' + reparto + '» non è tra quelli previsti: lo metto in «Altro».'); reparto = repartoDi(reparto); }
     let foto = null;
     if (n.foto !== undefined && n.foto !== null && n.foto !== '') {
       if (typeof n.foto === 'string' && (/^https:\/\/\S+$/.test(n.foto) || /^data:image\/(jpeg|png|webp);base64,/.test(n.foto))) foto = n.foto;
@@ -540,9 +548,17 @@ function calcolaPreparazioni(settimana, giornoDi, anagrafica) {
 }
 
 /* ---------- lista della spesa ---------- */
+const repartoNoto = (r) => { const k = normalizza(r || ''); return REPARTI.some((x) => normalizza(x) === k) || !!ALIAS_REPARTI[k]; };
 function repartoDi(r) {
-  const i = REPARTI.findIndex((x) => normalizza(x) === normalizza(r || ''));
-  return i >= 0 ? REPARTI[i] : 'Altro';
+  const k = normalizza(r || '');
+  return REPARTI.find((x) => normalizza(x) === k) || ALIAS_REPARTI[k] || 'Altro';
+}
+/* anagrafica alla versione 4: i reparti diventano le 5 sezioni */
+function migraAlimenti(a) {
+  if (!isObj(a) || a.schema >= 4) return { alimenti: a, cambiato: false };
+  const out = clona(a); out.schema = 4;
+  for (const r of Object.values(isObj(out.alimenti) ? out.alimenti : {})) if (isObj(r)) r.reparto = repartoDi(r.reparto);
+  return { alimenti: out, cambiato: true };
 }
 /* le righe «dal piano»: totale della settimana per alimento, senza pasti liberi, alternative e pasti già mangiati */
 function righeSpesa(giorni, anagrafica) {
@@ -562,21 +578,204 @@ function righeSpesa(giorni, anagrafica) {
   });
   return righe.sort((x, y) => REPARTI.indexOf(x.reparto) - REPARTI.indexOf(y.reparto) || x.nome.localeCompare(y.nome, 'it'));
 }
-/* sostituisce solo le righe «dal piano»: le righe scritte a mano restano, e le spunte delle righe uguali si conservano */
+/* la lista ricorda l'ordine: «sezioni» è l'ordine delle sezioni, «posti» la posizione di ogni voce nella sua sezione.
+   Una voce è «c:<alimento>» per le righe dal piano e «r:<id>» per le righe scritte a mano. I posti restano anche
+   quando una voce sparisce dalla lista, così la settimana dopo l'alimento torna dove l'avevi messo */
+const chiaveRiga = (id, r) => (r && r.dal_piano && r.cibo ? 'c:' + r.cibo : 'r:' + id);
+function colloca(s, chiave, sez) {
+  for (const [k, l] of Object.entries(s.posti)) if (k !== sez && Array.isArray(l)) { const i = l.indexOf(chiave); if (i >= 0) l.splice(i, 1); }
+  const l = Array.isArray(s.posti[sez]) ? s.posti[sez] : (s.posti[sez] = []);
+  if (!l.includes(chiave)) l.push(chiave);
+}
+function sezioniValide(x) {
+  const visti = []; for (const v of Array.isArray(x) ? x : []) { const r = REPARTI.find((y) => y === v); if (r && !visti.includes(r)) visti.push(r); }
+  for (const r of REPARTI) if (!visti.includes(r)) visti.push(r);
+  return visti;
+}
+/* spesa alla versione 4: sezioni, posti e righe con la loro sezione */
+function migraSpesa(spesa) {
+  const s0 = isObj(spesa) ? spesa : {};
+  if (s0.schema >= 4 && isObj(s0.righe)) {
+    const s = clona(s0); s.sezioni = sezioniValide(s.sezioni);
+    s.posti = isObj(s.posti) ? s.posti : {};
+    for (const k of Object.keys(s.posti)) if (!REPARTI.includes(k) || !Array.isArray(s.posti[k])) delete s.posti[k];
+    return s;
+  }
+  const out = { schema: 4, sezioni: REPARTI.slice(), posti: {}, righe: {} };
+  const righe = Object.entries(isObj(s0.righe) ? s0.righe : {}).filter(([, r]) => isObj(r) && typeof r.testo === 'string')
+    .sort((a, b) => (a[1].dal_piano ? 0 : 1) - (b[1].dal_piano ? 0 : 1) || (+a[1].ordine || 0) - (+b[1].ordine || 0) || a[0].localeCompare(b[0]));
+  for (const [id, r] of righe) {
+    const nr = { testo: r.testo, fatta: !!r.fatta, dal_piano: !!(r.dal_piano && r.cibo) };
+    if (nr.dal_piano) nr.cibo = r.cibo; else nr.sezione = 'Altro';
+    out.righe[id] = nr;
+    colloca(out, chiaveRiga(id, nr), nr.dal_piano ? repartoDi(r.reparto) : 'Altro');
+  }
+  return out;
+}
+/* la sezione di una riga: per gli alimenti è il reparto in anagrafica, per le righe scritte a mano quella scelta */
+function sezioneDi(r, anagrafica) {
+  if (r.dal_piano && r.cibo && isObj(anagrafica) && isObj(anagrafica[r.cibo])) return repartoDi(anagrafica[r.cibo].reparto);
+  return repartoDi(r.sezione || r.reparto);
+}
+/* la lista come si vede: [{sezione, righe: [[id, riga, chiave]]}], nell'ordine ricordato */
+function vistaSpesa(spesa, anagrafica) {
+  const s = migraSpesa(spesa);
+  const per = {}; for (const sez of s.sezioni) per[sez] = [];
+  for (const [id, r] of Object.entries(s.righe)) if (isObj(r) && typeof r.testo === 'string') per[sezioneDi(r, anagrafica)].push([id, r, chiaveRiga(id, r)]);
+  return s.sezioni.map((sez) => {
+    const posti = Array.isArray(s.posti[sez]) ? s.posti[sez] : [];
+    const pos = (k) => { const i = posti.indexOf(k); return i < 0 ? Infinity : i; };
+    const righe = per[sez].sort((a, b) => pos(a[2]) - pos(b[2]) || (a[1].dal_piano === b[1].dal_piano ? 0 : a[1].dal_piano ? -1 : 1) || a[0].localeCompare(b[0]));
+    return { sezione: sez, righe };
+  });
+}
+/* mette le voci visibili nell'ordine nuovo, lasciando al loro posto quelle ricordate ma non in lista */
+function riordina(vecchio, visibili) {
+  const vis = new Set(visibili); const inizio = []; const dopo = new Map(); let prec = null;
+  for (const k of vecchio) {
+    if (vis.has(k)) { prec = k; continue; }
+    if (prec === null) inizio.push(k); else { if (!dopo.has(prec)) dopo.set(prec, []); dopo.get(prec).push(k); }
+  }
+  const out = inizio.slice();
+  for (const k of visibili) { out.push(k); for (const x of dopo.get(k) || []) out.push(x); }
+  return out;
+}
+/* dopo un trascinamento: disposizione = [{sezione, chiavi}] nell'ordine in cui si vede.
+   Restituisce gli alimenti che hanno cambiato sezione, perché il loro reparto in anagrafica va aggiornato */
+function ordinaSpesa(spesa, disposizione, anagrafica) {
+  const s = migraSpesa(spesa);
+  const prima = {}; for (const v of vistaSpesa(s, anagrafica)) for (const [, , k] of v.righe) prima[k] = v.sezione;
+  const dove = {}; for (const d of disposizione) for (const k of d.chiavi) dove[k] = d.sezione;
+  s.sezioni = sezioniValide(disposizione.map((d) => d.sezione));
+  for (const sez of REPARTI) {
+    const vecchio = (Array.isArray(s.posti[sez]) ? s.posti[sez] : []).filter((k) => !(k in dove) || dove[k] === sez);
+    const d = disposizione.find((x) => x.sezione === sez);
+    s.posti[sez] = riordina(vecchio, d ? d.chiavi : []);
+  }
+  const alimentiSpostati = [];
+  for (const [k, sez] of Object.entries(dove)) {
+    if (k.startsWith('r:')) { const r = s.righe[k.slice(2)]; if (isObj(r)) r.sezione = sez; }
+    else if (k.startsWith('c:') && prima[k] && prima[k] !== sez) alimentiSpostati.push({ cibo: k.slice(2), sezione: sez });
+  }
+  return { spesa: s, alimentiSpostati };
+}
+/* sostituisce solo le righe «dal piano»: le righe scritte a mano restano, le spunte delle righe uguali si conservano,
+   e ogni alimento torna al posto ricordato (i nuovi in fondo alla loro sezione) */
 function aggiornaSpesa(spesa, righe) {
-  const vecchie = isObj(spesa) && isObj(spesa.righe) ? spesa.righe : {};
-  const fatte = new Set(Object.values(vecchie).filter((r) => isObj(r) && r.dal_piano && r.fatta).map((r) => r.testo));
+  const s = migraSpesa(spesa);
+  const fatte = new Set(Object.values(s.righe).filter((r) => isObj(r) && r.dal_piano && r.fatta).map((r) => r.testo));
   const out = {};
-  for (const [id, r] of Object.entries(vecchie)) if (isObj(r) && !r.dal_piano) out[id] = r;
-  righe.forEach((r, i) => { out['p' + String(i).padStart(3, '0')] = { testo: r.testo, fatta: fatte.has(r.testo), dal_piano: true, cibo: r.cibo, reparto: r.reparto, ordine: i }; });
-  return Object.assign({}, isObj(spesa) ? spesa : {}, { schema: 2, righe: out });
+  for (const [id, r] of Object.entries(s.righe)) if (isObj(r) && !r.dal_piano) out[id] = r;
+  righe.forEach((r, i) => {
+    out['p' + String(i).padStart(3, '0')] = { testo: r.testo, fatta: fatte.has(r.testo), dal_piano: true, cibo: r.cibo };
+    const k = 'c:' + r.cibo; const sez = repartoDi(r.reparto);
+    if (!(Array.isArray(s.posti[sez]) && s.posti[sez].includes(k))) colloca(s, k, sez);
+  });
+  s.righe = out;
+  return s;
+}
+/* una riga scritta a mano: va in «Altro», in fondo */
+function aggiungiRiga(spesa, id, testo, sezione) {
+  const s = migraSpesa(spesa); const sez = repartoDi(sezione || 'Altro');
+  s.righe[id] = { testo, fatta: false, dal_piano: false, sezione: sez };
+  colloca(s, 'r:' + id, sez);
+  return s;
+}
+
+/* ---------- consigli: fino a tre mosse per riportare i valori negli intervalli, senza AI ---------- */
+const PESI = { kcal: 2, proteine: 1.6, carboidrati: 1, grassi: 1, fibre: 0.4 };
+/* uno shake è una proteina in polvere: almeno 50 g di proteine per 100 g */
+const eShake = (a) => isObj(a) && valori(a).proteine >= 50;
+/* quanto i valori stanno fuori dagli intervalli; i lontani pesano di più, così si sistemano per primi */
+function scarto(tot, iv, vic) {
+  let e = 0;
+  for (const k of MACRO) {
+    const r = iv[k]; const v = +tot[k] || 0;
+    const d = v < r.min ? (r.min - v) / r.min : v > r.max ? (v - r.max) / r.max : 0;
+    const p = (k === 'kcal' ? vic.kcal_percento : vic.macro_percento) / 100;
+    e += PESI[k] * (d > p + 1e-9 ? 4 : 1) * d * d;
+  }
+  return e;
+}
+/* ctx = {alimenti, intervalli, vicino, uso: {conta, pasto}, escludi: [chiavi delle mosse già viste], max} */
+function consigli(day, ctx) {
+  const anag = isObj(ctx.alimenti) ? ctx.alimenti : {}; const iv = ctx.intervalli; const vic = ctx.vicino || VICINO;
+  const uso = isObj(ctx.uso) ? ctx.uso : { conta: {}, pasto: {} }; const conta = uso.conta || {}; const perPasto = uso.pasto || {};
+  const escludi = new Set(ctx.escludi || []); const max = ctx.max || 3;
+  const start = totaleGiorno(day, anag); const prima = valuta(start, iv, vic);
+  const pasti = Object.entries(isObj(day) && isObj(day.pasti) ? day.pasti : {}).filter(([, m]) => isObj(m));
+  const aperti = pasti.filter(([, m]) => !m.mangiato && !m.libero);
+  const passo = (id) => ((+(anag[id] && anag[id].porzione_g) || 100) >= 60 ? 10 : 5);
+  const arrot = (g, st) => Math.max(st, Math.round(g / st) * st);
+  const usati = Object.keys(anag).filter((id) => conta[id]).sort((a, b) => conta[b] - conta[a] || a.localeCompare(b));
+  const pen = (id) => { const i = usati.indexOf(id); return i >= 0 && i < 15 ? 1 + i * 0.01 : 1.15; };
+  const pastoPer = (id) => {
+    if (!aperti.length) return null;
+    const pref = perPasto[id];
+    if (isObj(pref)) { const b = Object.keys(pref).sort((x, y) => pref[y] - pref[x]).find((pid) => aperti.some(([x]) => x === pid)); if (b) return b; }
+    const kc = perGrammi(anag[id], +anag[id].porzione_g || 100).kcal;
+    const pool = kc < 250 ? ['spuntino_mattina', 'spuntino_pomeriggio'] : ['pranzo', 'cena'];
+    let lista = aperti.filter(([pid, m]) => (m.extra ? kc < 250 : pool.includes(pid)));
+    if (!lista.length) lista = aperti;
+    let best = null; let low = Infinity;
+    for (const [pid, m] of lista) { const k = totalePasto(m, anag).kcal; if (k < low) { low = k; best = pid; } }
+    return best;
+  };
+  const giro = (conShake) => {
+    let tot = start; const mosse = []; const toccati = new Set(); let aggiunte = 0;
+    const presenti = new Set(); for (const [, m] of pasti) if (!m.libero) for (const { e } of vociDi(m)) presenti.add(e.cibo);
+    while (mosse.length < max && valuta(tot, iv, vic).some((x) => x.stato !== 'dentro')) {
+      const cur = scarto(tot, iv, vic); const nl = lontani(valuta(tot, iv, vic)).length; let best = null;
+      const prova = (m, delta, p) => {
+        const t = somma(tot, delta); const e = scarto(t, iv, vic);
+        if (e < cur * 0.93 && lontani(valuta(t, iv, vic)).length <= nl) { const sc = e * (p || 1); if (!best || sc < best.sc) best = Object.assign(m, { sc, t, delta }); }
+      };
+      for (const [pid, m] of aperti) {
+        for (const { id: vid, e } of vociDi(m)) {
+          if (!isObj(anag[e.cibo]) || toccati.has(pid + '/' + vid)) continue;
+          const st = passo(e.cibo); const shake = eShake(anag[e.cibo]);
+          for (const mult of [2, 1.5, 1.25, 0.75, 0.5]) {
+            const g = arrot(e.g * mult, st); if (g === e.g) continue;
+            const tipo = g > e.g ? 'aumenta' : 'riduci';
+            if (tipo === 'aumenta' && shake && !conShake) continue;
+            const chiave = pid + '/' + vid + '/' + tipo; if (escludi.has(chiave)) continue;
+            prova({ tipo, pasto: pid, voce: vid, cibo: e.cibo, da: e.g, g, chiave }, perGrammi(anag[e.cibo], g - e.g));
+          }
+        }
+      }
+      if (aggiunte < 2) for (const id of Object.keys(anag)) {
+        if (presenti.has(id) || escludi.has('+' + id) || !isObj(anag[id])) continue;
+        const shake = eShake(anag[id]); if (shake && !conShake) continue;
+        const dest = pastoPer(id); if (!dest) continue;
+        const porz = +anag[id].porzione_g || 100;
+        for (const part of shake ? [1] : [1, 0.5]) { const g = arrot(porz * part, passo(id)); prova({ tipo: 'aggiungi', pasto: dest, cibo: id, g, chiave: '+' + id }, perGrammi(anag[id], g), pen(id)); }
+      }
+      if (!best) break;
+      mosse.push(best); tot = best.t;
+      if (best.voce) toccati.add(best.pasto + '/' + best.voce);
+      if (best.tipo === 'aggiungi') { aggiunte++; presenti.add(best.cibo); }
+    }
+    return { mosse, tot };
+  };
+  /* lo shake entra solo se le proteine sono lontane e con il cibo non si esce da «lontano» */
+  const protLontane = (val) => val.some((x) => x.chiave === 'proteine' && x.stato === 'lontano' && x.verso === 'sotto');
+  let r = giro(false); let shake = false;
+  if (protLontane(prima) && protLontane(valuta(r.tot, iv, vic))) {
+    const r2 = giro(true);
+    if (r2.mosse.some((m) => eShake(anag[m.cibo]))) { r = r2; shake = true; }
+  }
+  const bloccati = pasti.filter(([, m]) => m.mangiato || m.libero).length;
+  const mosse = r.mosse.map((m) => { const o = Object.assign({}, m); delete o.sc; delete o.t; return o; });
+  return { mosse, prima, dopo: valuta(r.tot, iv, vic), bloccati, tuttiBloccati: pasti.length > 0 && bloccati === pasti.length, shake };
 }
 
 const Piano = {
-  FORMATO, VERSIONE, MACRO, NOMI_MACRO, PASTI, ID_PASTI, REPARTI, VICINO, OBIETTIVI_INIZIALI,
+  FORMATO, VERSIONE, MACRO, NOMI_MACRO, PASTI, ID_PASTI, REPARTI, BANCO, VICINO, OBIETTIVI_INIZIALI,
   normalizza, chiaveNome, somiglianza, piuSimile, idDaNome, dataValida, spostaData, dateTra, quantita,
   valori, zero, somma, perGrammi, vociDi, totaleVoci, totalePasto, totaleGiorno, intervalliDi, vicinoDi, valuta, lontani, descriviStato, migraObiettivi,
-  giornoVuoto, haContenuto, sostituisci, estrai, analizza, stato, costruisci, calcolaPreparazioni, repartoDi, righeSpesa, aggiornaSpesa,
+  giornoVuoto, haContenuto, sostituisci, estrai, analizza, stato, costruisci, calcolaPreparazioni,
+  repartoDi, migraAlimenti, righeSpesa, chiaveRiga, migraSpesa, sezioneDi, vistaSpesa, ordinaSpesa, aggiornaSpesa, aggiungiRiga,
+  eShake, consigli,
 };
 root.Piano = Piano;
 if (typeof module !== 'undefined' && module.exports) module.exports = Piano;

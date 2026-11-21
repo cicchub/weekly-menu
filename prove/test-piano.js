@@ -49,11 +49,12 @@ prova('costruisce giornate, alternative, pasto libero e alimenti con fonte «imp
   assert.ok(/^https:\/\/upload\.wikimedia\.org\//.test(C.alimentiNuovi.banana.foto));
   assert.strictEqual(C.alimentiNuovi['yogurt-greco-0'].codice_a_barre, '2000000000015');
 });
-prova('lista della spesa dell’esempio: confezioni, reparti, dispensa in fondo', () => {
+prova('lista della spesa dell’esempio: confezioni e reparti nell’ordine del supermercato', () => {
   const C = P.costruisci(P.analizza(esempioTesto, { alimenti: {} }), {}, { alimenti: {} });
   const r = P.righeSpesa(Object.values(C.giorni), C.alimentiNuovi);
   assert.strictEqual(r.length, 17);
-  assert.strictEqual(r[0].reparto, 'Frutta e verdura'); assert.strictEqual(r[r.length - 1].reparto, 'Dispensa');
+  assert.strictEqual(r[0].reparto, 'Frutta e verdura'); assert.strictEqual(r[r.length - 1].reparto, 'Altro');
+  const ordine = r.map((x) => P.REPARTI.indexOf(x.reparto)); assert.deepStrictEqual(ordine, ordine.slice().sort((a, b) => a - b));
   const somma = (id) => Object.values(C.giorni).reduce((s, d) => s + Object.values(d.pasti).reduce((t, m) => t + (m.libero ? 0 : Object.values(m.alimenti).filter((e) => e.cibo === id).reduce((u, e) => u + e.g, 0)), 0), 0);
   const gp = somma('petto-di-pollo'); const n = Math.ceil(gp / 400);
   assert.strictEqual(r.find((x) => x.cibo === 'petto-di-pollo').testo, 'Petto di pollo · ' + P.quantita(gp) + ' (' + n + ' confezioni da 400 g)');
@@ -194,8 +195,8 @@ const giornataSpesa = () => {
 };
 prova('senza pasti liberi, alternative e pasti già mangiati; confezioni arrotondate per eccesso', () => {
   const r = P.righeSpesa([giornataSpesa()], anag());
-  assert.deepStrictEqual(r.map((x) => x.testo), ['Yogurt greco 0% · 250 g', 'sconosciuto · 30 g', 'Riso basmati · 1,2 kg (2 confezioni da 1 kg)']);
-  assert.deepStrictEqual(r.map((x) => x.reparto), ['Latticini e uova', 'Altro', 'Dispensa']);
+  assert.deepStrictEqual(r.map((x) => x.testo), ['Yogurt greco 0% · 250 g', 'Riso basmati · 1,2 kg (2 confezioni da 1 kg)', 'sconosciuto · 30 g']);
+  assert.deepStrictEqual(r.map((x) => x.reparto), [P.BANCO, 'Altro', 'Altro']);
 });
 prova('rigenerare sostituisce solo le righe «dal piano» e conserva le spunte uguali', () => {
   let s = { schema: 2, righe: { m1: { testo: 'Detersivo', fatta: false, dal_piano: false } } };
@@ -252,6 +253,116 @@ prova('obiettivi di prima: quelli inventati si sostituiscono, quelli cambiati di
   assert.deepStrictEqual(b.obiettivi.tipi.riposo.kcal, { min: 2375, max: 2625 });
   assert.deepStrictEqual(b.obiettivi.tipi.riposo.proteine, { min: 145, max: 160 });
   assert.strictEqual(P.migraObiettivi(P.OBIETTIVI_INIZIALI).come, null);
+});
+
+console.log('Sezioni della spesa e ordine ricordato');
+prova('i reparti di prima diventano le 5 sezioni', () => {
+  assert.deepStrictEqual(P.REPARTI, ['Frutta e verdura', 'Pesce', 'Salumi, formaggi, latticini e uova', 'Carne', 'Altro']);
+  const casi = { 'Latticini e uova': P.BANCO, 'Salumi e formaggi': P.BANCO, 'Dispensa': 'Altro', 'Pane e forno': 'Altro', 'Surgelati': 'Altro', 'Bevande': 'Altro', 'Pesce': 'Pesce', 'boh': 'Altro', '': 'Altro' };
+  for (const [da, a] of Object.entries(casi)) assert.strictEqual(P.repartoDi(da), a, da);
+  const m = P.migraAlimenti({ schema: 2, alimenti: { x: { nome: 'X', reparto: 'Dispensa' }, y: { nome: 'Y', reparto: 'Latticini e uova' } } });
+  assert.strictEqual(m.cambiato, true); assert.strictEqual(m.alimenti.schema, 4);
+  assert.deepStrictEqual([m.alimenti.alimenti.x.reparto, m.alimenti.alimenti.y.reparto], ['Altro', P.BANCO]);
+  assert.strictEqual(P.migraAlimenti(m.alimenti).cambiato, false);
+});
+prova('un piano con i reparti vecchi si importa senza avvisi, già convertito', () => {
+  const A = P.analizza(piano([giorno({})], { alimenti_nuovi: [nuovo('Pane nero', { reparto: 'Pane e forno' }), nuovo('Strano', { reparto: 'Ferramenta' })] }), {});
+  assert.deepStrictEqual(A.nuovi.map((n) => n.reparto), ['Altro', 'Altro']);
+  assert.strictEqual(A.avvisi.filter((x) => /reparto/.test(x)).length, 1);
+});
+const anagSpesa = () => ({
+  mela: { nome: 'Mela', reparto: 'Frutta e verdura' }, banana: { nome: 'Banana', reparto: 'Frutta e verdura' },
+  yogurt: { nome: 'Yogurt', reparto: 'Latticini e uova' }, riso: { nome: 'Riso', reparto: 'Dispensa' }, pollo: { nome: 'Pollo', reparto: 'Carne' },
+});
+const righeDi = (ids, an) => ids.map((id) => ({ cibo: id, reparto: P.repartoDi(an[id].reparto), testo: an[id].nome + ' · 100 g' }));
+const vista = (s, an) => P.vistaSpesa(s, an).map((v) => v.sezione + ': ' + v.righe.map(([, r]) => r.testo.split(' ·')[0]).join(', '));
+prova('la spesa di prima passa alla versione 4: righe a mano in «Altro», reparti convertiti', () => {
+  const v2 = { schema: 2, righe: {
+    p000: { testo: 'Mela · 1 kg', fatta: true, dal_piano: true, cibo: 'mela', reparto: 'Frutta e verdura', ordine: 0 },
+    p001: { testo: 'Riso · 1 kg', fatta: false, dal_piano: true, cibo: 'riso', reparto: 'Dispensa', ordine: 1 },
+    m1: { testo: 'Detersivo', fatta: false, dal_piano: false } } };
+  const s = P.migraSpesa(v2);
+  assert.strictEqual(s.schema, 4); assert.deepStrictEqual(s.sezioni, P.REPARTI);
+  assert.strictEqual(s.righe.p000.fatta, true); assert.strictEqual(s.righe.m1.sezione, 'Altro');
+  assert.deepStrictEqual(s.posti.Altro, ['c:riso', 'r:m1']);
+  assert.ok(!('reparto' in s.righe.p000) && !('ordine' in s.righe.p001));
+});
+prova('trascinare righe e sezioni: l’ordine resta, e un alimento spostato cambia reparto', () => {
+  const an = anagSpesa();
+  let s = P.aggiornaSpesa({ schema: 4, righe: {} }, righeDi(['mela', 'banana', 'yogurt', 'riso', 'pollo'], an));
+  s = P.aggiungiRiga(s, 'm1', 'Detersivo');
+  assert.deepStrictEqual(vista(s, an), ['Frutta e verdura: Mela, Banana', 'Pesce: ', P.BANCO + ': Yogurt', 'Carne: Pollo', 'Altro: Riso, Detersivo']);
+  /* Carne prima della frutta, banana prima della mela, lo yogurt in «Altro» dopo il detersivo */
+  const r = P.ordinaSpesa(s, [
+    { sezione: 'Carne', chiavi: ['c:pollo'] }, { sezione: 'Frutta e verdura', chiavi: ['c:banana', 'c:mela'] }, { sezione: 'Pesce', chiavi: [] },
+    { sezione: P.BANCO, chiavi: [] }, { sezione: 'Altro', chiavi: ['c:riso', 'r:m1', 'c:yogurt'] }], an);
+  assert.deepStrictEqual(r.alimentiSpostati, [{ cibo: 'yogurt', sezione: 'Altro' }]);
+  an.yogurt.reparto = 'Altro'; /* l'app aggiorna l'anagrafica */
+  assert.deepStrictEqual(vista(r.spesa, an), ['Carne: Pollo', 'Frutta e verdura: Banana, Mela', 'Pesce: ', P.BANCO + ': ', 'Altro: Riso, Detersivo, Yogurt']);
+});
+prova('la settimana dopo: chi c’era torna al suo posto, i nuovi vanno in fondo alla loro sezione', () => {
+  const an = anagSpesa(); an.kiwi = { nome: 'Kiwi', reparto: 'Frutta e verdura' };
+  let s = P.aggiornaSpesa({ schema: 4, righe: {} }, righeDi(['mela', 'banana', 'riso'], an));
+  s = P.ordinaSpesa(s, [{ sezione: 'Frutta e verdura', chiavi: ['c:banana', 'c:mela'] }, { sezione: 'Altro', chiavi: ['c:riso'] }], an).spesa;
+  /* settimana senza mela: la banana resta prima */
+  s = P.aggiornaSpesa(s, righeDi(['banana', 'riso'], an));
+  assert.deepStrictEqual(vista(s, an)[0], 'Frutta e verdura: Banana');
+  /* ritorna la mela, e arriva il kiwi: la mela al suo posto dopo la banana, il kiwi in fondo */
+  s = P.aggiornaSpesa(s, righeDi(['kiwi', 'mela', 'banana', 'riso'], an));
+  assert.deepStrictEqual(vista(s, an)[0], 'Frutta e verdura: Banana, Mela, Kiwi');
+  /* trascinare con la mela assente non perde il suo posto ricordato */
+  s = P.aggiornaSpesa(s, righeDi(['kiwi', 'banana'], an));
+  s = P.ordinaSpesa(s, [{ sezione: 'Frutta e verdura', chiavi: ['c:kiwi', 'c:banana'] }], an).spesa;
+  assert.ok(s.posti['Frutta e verdura'].includes('c:mela'));
+  s = P.aggiornaSpesa(s, righeDi(['kiwi', 'banana', 'mela'], an));
+  assert.deepStrictEqual(vista(s, an)[0], 'Frutta e verdura: Kiwi, Banana, Mela');
+});
+
+console.log('Consigli');
+const AN = {
+  pollo: { nome: 'Petto di pollo', per_100g: { kcal: 108, proteine: 23, carboidrati: 0, grassi: 1.5, fibre: 0 }, porzione_g: 150 },
+  riso: { nome: 'Riso', per_100g: { kcal: 350, proteine: 8, carboidrati: 77, grassi: 0.8, fibre: 1.5 }, porzione_g: 80 },
+  olio: { nome: 'Olio', per_100g: { kcal: 899, proteine: 0, carboidrati: 0, grassi: 99.9, fibre: 0 }, porzione_g: 10 },
+  mela: { nome: 'Mela', per_100g: { kcal: 52, proteine: 0.3, carboidrati: 13.8, grassi: 0.2, fibre: 2.4 }, porzione_g: 180 },
+  shake: { nome: 'Plenny Protein', per_100g: { kcal: 391, proteine: 71.4, carboidrati: 8.6, grassi: 8, fibre: 4.6 }, porzione_g: 35 },
+};
+const IVc = { kcal: { min: 2400, max: 2600 }, proteine: { min: 135, max: 150 }, carboidrati: { min: 280, max: 300 }, grassi: { min: 60, max: 75 }, fibre: { min: 25, max: 35 } };
+const giornoC = (pasti) => { const d = P.giornoVuoto(); for (const [pid, voci] of Object.entries(pasti)) { d.pasti[pid].alimenti = {}; voci.forEach(([c, g], i) => { d.pasti[pid].alimenti['i' + i] = { cibo: c, g }; }); } return d; };
+const cons = (d, extra) => P.consigli(d, Object.assign({ alimenti: AN, intervalli: IVc, vicino: P.VICINO, uso: { conta: {}, pasto: {} } }, extra || {}));
+prova('negli intervalli: nessuna mossa', () => {
+  const d = giornoC({ pranzo: [['riso', 300], ['pollo', 380], ['olio', 50]], cena: [['mela', 1000]] });
+  const t = P.totaleGiorno(d, AN); const iv = {};
+  for (const k of P.MACRO) iv[k] = { min: Math.floor(t[k] * 0.95), max: Math.ceil(t[k] * 1.05) };
+  assert.ok(P.valuta(t, iv, P.VICINO).every((x) => x.stato === 'dentro'));
+  assert.deepStrictEqual(cons(d, { intervalli: iv }).mosse, []);
+});
+prova('fino a 3 mosse, solo su pasti non mangiati e non liberi', () => {
+  const d = giornoC({ colazione: [['riso', 100]], pranzo: [['riso', 150], ['pollo', 200]], cena: [['riso', 100], ['pollo', 150], ['olio', 20]] });
+  d.pasti.colazione.mangiato = true;
+  d.pasti.spuntino_pomeriggio = { nome: 'Spuntino', ora: '16:30', mangiato: false, libero: true, stima: { kcal: 300, proteine: 10, carboidrati: 40, grassi: 10, fibre: 2 }, alimenti: {} };
+  const c = cons(d);
+  assert.ok(c.mosse.length >= 1 && c.mosse.length <= 3);
+  assert.ok(c.mosse.every((m) => m.pasto !== 'colazione' && m.pasto !== 'spuntino_pomeriggio'), JSON.stringify(c.mosse));
+  assert.ok(c.mosse.every((m) => m.cibo !== 'shake'));
+});
+prova('«Altri consigli»: mosse diverse da quelle già viste', () => {
+  const d = giornoC({ pranzo: [['riso', 150], ['pollo', 200]], cena: [['riso', 100], ['pollo', 150], ['olio', 20]] });
+  const a = cons(d); const b = cons(d, { escludi: a.mosse.map((m) => m.chiave) });
+  assert.ok(b.mosse.length > 0);
+  assert.ok(b.mosse.every((m) => !a.mosse.some((x) => x.chiave === m.chiave)));
+});
+prova('lo shake solo se le proteine sono lontane e con il cibo non si arriva', () => {
+  /* proteine lontane ma il pollo può crescere: niente shake */
+  const d1 = giornoC({ pranzo: [['riso', 160], ['pollo', 150]], cena: [['riso', 150], ['pollo', 100], ['olio', 30]] });
+  const c1 = cons(d1);
+  assert.ok(P.lontani(c1.prima).some((x) => x.chiave === 'proteine'));
+  assert.strictEqual(c1.shake, false); assert.ok(c1.mosse.every((m) => m.cibo !== 'shake'));
+  /* l'unico pasto aperto ha solo mela: senza shake le proteine restano lontane */
+  const d2 = giornoC({ colazione: [['riso', 300], ['olio', 40]], pranzo: [['riso', 200], ['pollo', 150]], spuntino_pomeriggio: [['mela', 180]] });
+  d2.pasti.colazione.mangiato = true; d2.pasti.pranzo.mangiato = true;
+  const c2 = P.consigli(d2, { alimenti: { riso: AN.riso, pollo: AN.pollo, olio: AN.olio, mela: AN.mela, shake: AN.shake }, intervalli: IVc, vicino: P.VICINO, uso: { conta: {}, pasto: {} } });
+  assert.strictEqual(c2.shake, true); assert.ok(c2.mosse.some((m) => m.cibo === 'shake' && m.tipo === 'aggiungi'));
+  assert.ok(P.eShake(AN.shake) && !P.eShake(AN.pollo));
 });
 
 console.log('\n' + ok + ' prove riuscite, ' + ko + ' fallite');

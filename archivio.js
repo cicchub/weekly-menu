@@ -4,7 +4,7 @@
 (function (root) {
 'use strict';
 
-const SCHEMA = 3;
+const SCHEMA = 4;
 const P = 'wm1:';
 const RAMO = 'main';
 const ATTESA = 10000;      /* calma dopo l'ultima modifica */
@@ -126,7 +126,8 @@ const LEGGIMI = '# Dati di Weekly Menu\n\n'
   + '  Dentro l’intervallo un valore è in obiettivo; fuori di poco (`vicino`: 5% per le calorie, 10% per i macro) va bene così.\n'
   + '- `giornate/AAAA-MM.json`: le giornate del mese, con tipo, serata impegnata, pasti, alternative e pasti già mangiati.\n'
   + '- `settimane/AAAA-MM-GG.json`: un file per ogni piano importato, con le sessioni di preparazione.\n'
-  + '- `spesa.json`: le righe della lista della spesa.\n'
+  + '- `spesa.json`: le righe della lista della spesa, con l’ordine delle sezioni (`sezioni`) e il posto ricordato di ogni voce (`posti`).\n'
+  + '  Le sezioni, che sono anche i reparti dell’anagrafica: Frutta e verdura, Pesce, Salumi, formaggi, latticini e uova, Carne, Altro.\n'
   + '- `foto/<alimento>.json`: la miniatura della foto di un alimento.\n\n'
   + 'Ogni file ha un numero `schema`: è la versione del formato. Puoi modificare questi file anche da qui:\n'
   + 'l’app riceve le modifiche alla riapertura.\n';
