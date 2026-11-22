@@ -1,6 +1,6 @@
 /* Weekly Menu · icone.js
    Icone a linea di Lucide (https://lucide.dev), versione 1.77.0. Solo gli elementi geometrici di ogni icona:
-   l'app li disegna con lo stesso spessore ovunque. Icone usate: apple, arrow-left-right, bed, biceps-flexed, calendar-days, camera, carrot, check, chevron-left, chevron-right, circle-arrow-up, circle-check, circle-help, clock, cloud-check, cloud-upload, coffee, download, dumbbell, equal-approximately, gauge, lightbulb, loader, menu, minus, moon, pencil, plus, refresh-cw, search, settings, smartphone, trash-2, triangle-alert, utensils, waves, wifi-off, x, zap.
+   l'app li disegna con lo stesso spessore ovunque. Icone usate: apple, arrow-left-right, bed, biceps-flexed, calendar-days, camera, carrot, check, chevron-left, chevron-right, circle-alert, circle-arrow-up, circle-check, circle-help, clock, cloud-check, cloud-off, cloud-upload, coffee, download, dumbbell, equal-approximately, gauge, lightbulb, loader, menu, minus, moon, pencil, plus, refresh-cw, search, settings, smartphone, trash-2, triangle-alert, utensils, waves, wifi-off, x, zap.
 
    Licenza di Lucide, riportata per intero:
 
@@ -60,11 +60,13 @@ root.ICONE = {"apple":[["path",{"d":"M12 6.528V3a1 1 0 0 1 1-1h0"}],["path",{"d"
 "check":[["path",{"d":"M20 6 9 17l-5-5"}]],
 "chevron-left":[["path",{"d":"m15 18-6-6 6-6"}]],
 "chevron-right":[["path",{"d":"m9 18 6-6-6-6"}]],
+"circle-alert":[["circle",{"cx":"12","cy":"12","r":"10"}],["line",{"x1":"12","x2":"12","y1":"8","y2":"12"}],["line",{"x1":"12","x2":"12.01","y1":"16","y2":"16"}]],
 "circle-arrow-up":[["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"m16 12-4-4-4 4"}],["path",{"d":"M12 16V8"}]],
 "circle-check":[["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"m16 9-5.5 5.5L8 12"}]],
 "circle-help":[["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M9 9.5a3 2.5 0 016 0c0 2-2 2-3 3.5"}],["path",{"d":"M12 17h.01"}]],
 "clock":[["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M12 6v6l4 2"}]],
 "cloud-check":[["path",{"d":"m17 15-5.5 5.5L9 18"}],["path",{"d":"M5.516 16.07A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 3.501 7.327"}]],
+"cloud-off":[["path",{"d":"M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057"}],["path",{"d":"M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78"}],["path",{"d":"m2 2 20 20"}]],
 "cloud-upload":[["path",{"d":"M12 13v8"}],["path",{"d":"M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"}],["path",{"d":"m8 17 4-4 4 4"}]],
 "coffee":[["path",{"d":"M10 2v2"}],["path",{"d":"M14 2v2"}],["path",{"d":"M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"}],["path",{"d":"M6 2v2"}]],
 "download":[["path",{"d":"M12 15V3"}],["path",{"d":"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"}],["path",{"d":"m7 10 5 5 5-5"}]],

@@ -110,6 +110,7 @@ function crea({ token = 'token-di-prova', statico = null, prefisso = '/finto-git
     if (p === '/reset') { reset(q.get('readme') !== '0'); return json(res, 200, { ok: true }); }
     if (p === '/token') { ctl.tokenOk = q.get('ok') !== '0'; return json(res, 200, { ok: true }); }
     if (p === '/limite') { ctl.limite = Number(q.get('n') || 1); return json(res, 200, { ok: true }); }
+    if (p === '/ritardo') { ctl.ritardo = Number(q.get('ms') || 0); return json(res, 200, { ok: true }); }
     if (p === '/giu') { ctl.giu = q.get('on') === '1'; return json(res, 200, { ok: true }); }
     if (p === '/scrivi') { const d = JSON.parse(corpo); scriviDaFuori(d.files, d.message); return json(res, 200, { ok: true }); }
     if (p === '/stato') return json(res, 200, { head: R.ref, file: file(), commit: messaggi() });

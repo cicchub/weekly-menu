@@ -475,30 +475,55 @@ function swapsFor(e) {
 }
 
 /* ---------- stato del salvataggio, in alto in ogni sezione ---------- */
-const ICO_STATO = { locale: 'smartphone', 'da-inviare': 'cloud-upload', invio: 'loader', salvato: 'cloud-check', offline: 'wifi-off', errore: 'triangle-alert', conflitti: 'triangle-alert', scelta: 'circle-help', aggiorna: 'circle-arrow-up' };
-function scadenzaVicina(s) { if (!s) return false; const d = dateOf(s) - new Date(); return d < 7 * 864e5; }
+const ICO_STATO = { locale: 'smartphone', 'da-inviare': 'cloud-upload', invio: 'loader', salvato: 'cloud-check', offline: 'cloud-off', errore: 'circle-alert', conflitti: 'circle-alert', scelta: 'circle-alert', aggiorna: 'circle-alert' };
+/* la frase che spiega lo stato, quella che si legge toccando l'icona */
+function fraseStato(s) {
+  const ora = s.ultimo ? new Date(s.ultimo).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '';
+  const giorno = s.ultimo && keyOf(new Date(s.ultimo)) !== todayKey() ? ' del ' + new Date(s.ultimo).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' }) : '';
+  switch (s.stato) {
+    case 'salvato': return scadenzaVicina(s.scadenza) ? 'Salvato su GitHub, ma il token sta per scadere' : 'Salvato su GitHub' + (ora ? ' alle ' + ora + giorno : '');
+    case 'da-inviare': return 'Salvato sul telefono, invio a GitHub tra pochi secondi';
+    case 'invio': return 'Invio a GitHub in corso…';
+    case 'offline': return 'Senza rete: le modifiche sono sul telefono e partono quando torna la connessione';
+    case 'locale': return 'Salvato sul telefono. GitHub non è collegato';
+    case 'conflitti': return 'Da risolvere: la stessa voce è cambiata qui e su un altro dispositivo';
+    case 'scelta': return 'Da decidere: ci sono dati sia qui sia su GitHub';
+    case 'aggiorna': return 'App da aggiornare: un altro dispositivo usa una versione più nuova';
+    default: return 'Errore: ' + (s.motivo || s.testo || 'salvataggio non riuscito');
+  }
+}
+/* l'icona cambia solo quando cambia lo stato; l'invio si mostra solo se dura più di un secondo, così non lampeggia */
+let statoVisto = null, timerInvio = null, invioLungo = false;
+const statiProva = [];
 function mostraStato(s) {
-  let testo = s.testo; let classe = s.stato;
-  if (s.stato === 'salvato' && scadenzaVicina(s.scadenza)) { testo = 'Token in scadenza'; classe = 'errore'; }
+  if (s.stato === 'invio') { if (!timerInvio && !invioLungo) timerInvio = setTimeout(() => { timerInvio = null; invioLungo = true; mostraStato(arch.stato()); }, 1000); }
+  else { clearTimeout(timerInvio); timerInvio = null; invioLungo = false; }
+  let vis = s.stato === 'invio' && !invioLungo ? 'da-inviare' : s.stato;
+  if (vis === 'salvato' && scadenzaVicina(s.scadenza)) vis = 'errore';
+  const rosso = ['errore', 'conflitti', 'scelta', 'aggiorna'].includes(vis);
+  const frase = fraseStato(s);
   document.querySelectorAll('[data-sync]').forEach((b) => {
-    b.className = 'sync sync--' + classe;
-    riempi(b, icon(ICO_STATO[s.stato] || 'circle-help', 'sync__i'), h('span', { class: 'sync__t', text: testo }));
-    b.setAttribute('aria-label', 'Salvataggio: ' + testo + '. Dettagli');
+    b.setAttribute('aria-label', 'Salvataggio: ' + punto(frase) + ' Dettagli');
+    if (b.dataset.vis === vis) return;
+    b.dataset.vis = vis; b.className = 'round sync' + (rosso ? ' sync--rosso' : '') + (vis === 'invio' ? ' sync--gira' : '');
+    riempi(b, icon(ICO_STATO[vis] || 'circle-alert'));
   });
-  const riga = s.testo + (s.motivo ? '. ' + s.motivo : '') + (s.ultimo ? '. Ultimo invio a GitHub ' + quandoBreve(s.ultimo) + '.' : '');
-  document.querySelectorAll('[data-sync-riga]').forEach((p) => { p.textContent = riga; });
+  if (vis !== statoVisto) { statoVisto = vis; if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) { statiProva.push(vis); window.__statiSync = statiProva; } }
+  document.querySelectorAll('[data-sync-riga]').forEach((p) => { p.textContent = punto(frase + (s.motivo && s.stato !== 'errore' ? '. ' + s.motivo : '')); });
   if (sheetTipo === 'stato' && sheetDraw) sheetDraw();
 }
-function testata(titolo, sotto) {
+const punto = (t) => /[.…!?]$/.test(t) ? t : t + '.';
+function scadenzaVicina(s) { if (!s) return false; const d = dateOf(s) - new Date(); return d < 7 * 864e5; }
+function testata(titolo, sotto, extra) {
   return h('header', { class: 'top' },
     h('div', { class: 'top__l' }, h('h1', { text: titolo }), sotto ? h('p', { text: sotto }) : null),
-    h('div', { class: 'top__r' },
-      h('button', { type: 'button', class: 'sync', 'data-sync': '', onclick: apriStato }),
+    h('div', { class: 'top__r' }, extra || null,
+      h('button', { type: 'button', class: 'round sync', 'data-sync': '', 'data-k': 'stato-sync', onclick: apriStato }),
       h('button', { type: 'button', class: 'round', 'aria-label': 'Impostazioni', onclick: apriImpostazioni }, icon('gear'))));
 }
 
 /* ---------- navigazione ---------- */
-const state = { date: todayKey(), card: 0, settimana: mondayOf(todayKey()), weekTab: 'piano', bdMacro: 'kcal', cerca: '', imp: null };
+const state = { entra: null, date: todayKey(), card: 0, settimana: mondayOf(todayKey()), weekTab: 'piano', bdMacro: 'kcal', cerca: '', imp: null };
 let oggiVisto = todayKey();
 const VIEWS = ['oggi', 'importa', 'settimana', 'alimenti'];
 const current = () => { const v = (location.hash || '').replace('#', ''); return VIEWS.includes(v) ? v : 'oggi'; };
@@ -561,16 +586,30 @@ function schedaMacro(m, x, pieno) {
 function viewDay() {
   const key = state.date; const st = statusOf(key); const { day, tot, iv } = st; const title = dayTitle(key);
   const root = h('div');
-  aggiungi(root, testata(title, (title === weekdayName(key) ? '' : weekdayName(key) + ' ') + dayMonth(key)));
+  const oggi = key === todayKey() ? null : h('button', { type: 'button', class: 'oggi', 'data-k': 'torna-oggi', onclick: () => {
+    const t = todayKey(); state.entra = mondayOf(t) > mondayOf(key) ? 'destra' : mondayOf(t) < mondayOf(key) ? 'sinistra' : null; state.date = t; render(); } }, 'Oggi');
+  aggiungi(root, testata(title, (title === weekdayName(key) ? '' : weekdayName(key) + ' ') + dayMonth(key), oggi));
 
   const strip = h('div', { class: 'strip' });
   for (const k of weekOf(key)) {
     const s = statusOf(k);
     aggiungi(strip, h('button', { type: 'button', class: 'sd' + (s.pieno ? (s.ok ? ' perfect' : ' partial') : ''), 'data-k': 'sd-' + k, 'aria-pressed': String(k === key),
-      'aria-label': weekdayName(k) + ' ' + dayMonth(k) + (s.pieno ? (s.ok ? ', nessun valore lontano' : ', qualche valore lontano') : ''), onclick: () => { state.date = k; render(); } },
+      'aria-label': weekdayName(k) + ' ' + dayMonth(k) + (s.pieno ? (s.ok ? ', nessun valore lontano' : ', qualche valore lontano') : ''), onclick: () => { state.date = k; render(); },
+      onkeydown: (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); vaiAlGiorno(shiftKey(k, e.key === 'ArrowRight' ? 1 : -1)); } } },
       h('span', { text: weekdayName(k).charAt(0) }), h('span', { class: 'sd__n', text: String(dateOf(k).getDate()) })));
   }
-  aggiungi(root, strip);
+  /* la striscia scorre di lato fra le settimane, come nel Calendario */
+  const vistaStrip = h('div', { class: 'strip-vista' }, strip);
+  aggiungi(root, vistaStrip);
+  scorriSettimana(vistaStrip, strip);
+  if (state.entra) {
+    const da = state.entra; state.entra = null;
+    dopoRender.push(() => {
+      strip.style.transition = 'none'; strip.style.transform = 'translateX(' + (da === 'destra' ? '' : '-') + '100%)';
+      strip.getBoundingClientRect();
+      strip.style.transition = 'transform .25s ease'; strip.style.transform = '';
+    });
+  }
 
   const tipo = tipoDi(day);
   aggiungi(root, h('button', { type: 'button', class: 'actc', 'data-k': 'tipo', onclick: openTipo, 'aria-label': 'Tipo di giornata: ' + tipo.name + (day.serata_impegnata ? ', serata impegnata' : '') + '. Tocca per cambiarlo' },
@@ -614,6 +653,46 @@ function viewDay() {
   aggiungi(root, h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pill pill--soft pill--wide', onclick: openAddMeal }, '+ Aggiungi un pasto')));
   aggiungi(root, h('section', { class: 'sect', id: 'consigli' }, h('div', { class: 'sect__head' }, h('h2', { text: 'Consigli' })), h('div', { class: 'card coach' }, coachKids(key))));
   return root;
+}
+/* passa alla settimana dopo (n = 1) o prima (n = -1), restando sullo stesso giorno della settimana */
+function cambiaSettimana(n) { state.date = shiftKey(state.date, 7 * n); state.entra = n > 0 ? 'destra' : 'sinistra'; render(); }
+function vaiAlGiorno(k) {
+  if (mondayOf(k) !== mondayOf(state.date)) state.entra = k > state.date ? 'destra' : 'sinistra';
+  state.date = k; render();
+  const b = document.querySelector('[data-k="sd-' + k + '"]'); if (b) b.focus();
+}
+/* lo scorrimento parte solo se il movimento è soprattutto orizzontale: la pagina scorre normalmente in verticale */
+function scorriSettimana(vista, strip) {
+  vista.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== undefined && ev.button !== 0) return;
+    const x0 = ev.clientX; const y0 = ev.clientY; const t0 = performance.now(); const W = vista.clientWidth || 1;
+    let modo = null; let dx = 0;
+    const via = () => { window.removeEventListener('pointermove', muovi); window.removeEventListener('pointerup', su); window.removeEventListener('pointercancel', su); };
+    function muovi(e) {
+      const mx = e.clientX - x0; const my = e.clientY - y0;
+      if (!modo) {
+        if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+        modo = Math.abs(mx) > Math.abs(my) * 1.4 ? 'x' : 'y';
+        if (modo === 'y') { via(); return; }
+        strip.style.transition = 'none';
+      }
+      dx = mx; strip.style.transform = 'translateX(' + dx + 'px)';
+    }
+    function su() {
+      via();
+      if (modo !== 'x') return;
+      vista.dataset.scorso = '1'; setTimeout(() => { delete vista.dataset.scorso; }, 350);
+      const vel = Math.abs(dx) / Math.max(1, performance.now() - t0);
+      strip.style.transition = 'transform .2s ease';
+      if (Math.abs(dx) > W / 3 || (Math.abs(dx) > 40 && vel > 0.4)) {
+        strip.style.transform = 'translateX(' + (dx < 0 ? '-' : '') + '100%)';
+        setTimeout(() => cambiaSettimana(dx < 0 ? 1 : -1), 190);
+      } else strip.style.transform = '';
+    }
+    window.addEventListener('pointermove', muovi); window.addEventListener('pointerup', su); window.addEventListener('pointercancel', su);
+  });
+  /* subito dopo uno scorrimento, il tocco non seleziona un giorno */
+  vista.addEventListener('click', (e) => { if (vista.dataset.scorso) { e.preventDefault(); e.stopPropagation(); } }, true);
 }
 function mealNode(key, day, mid, m) {
   const sm = totPasto(m); const items = voci(m); const alts = alternativeDi(m);
@@ -1212,7 +1291,7 @@ function viewSpesa() {
   }
   const lista = h('div', { class: 'spesa' + (spesaSelezione ? ' spesa--sel' : '') });
   for (const v of vista) {
-    aggiungi(lista, h('section', { class: 'sez' + (v.righe.length ? '' : ' sez--vuota'), 'data-sez': v.sezione },
+    aggiungi(lista, h('section', { class: 'sez', 'data-sez': v.sezione },
       h('div', { class: 'sez__head' },
         spesaSelezione ? null : h('button', { type: 'button', class: 'grip grip--sez', 'data-grip': 'sez', 'data-k': 'grip-sez-' + v.sezione, 'aria-label': 'Sposta la sezione ' + v.sezione + '. Trascina, oppure usa le frecce su e giù' }, icon('menu')),
         h('h3', { class: 'sez__t', text: v.sezione })),
@@ -1253,8 +1332,9 @@ function applicaOrdine(lista) {
   return r;
 }
 /* le altre righe scivolano per fare posto (animazione FLIP) */
-function animaSpostamento(lista, fn) {
-  const els = [...lista.querySelectorAll('.buy:not(.in-volo), .sez:not(.in-volo)')];
+function animaSpostamento(lista, fn, tenuto) {
+  /* la sezione che contiene la riga tenuta non si anima: una trasformazione su di lei sposterebbe la riga dal dito */
+  const els = [...lista.querySelectorAll('.buy:not(.in-volo), .sez:not(.in-volo)')].filter((e) => !tenuto || !e.contains(tenuto));
   const prima = new Map(els.map((e) => [e, e.getBoundingClientRect().top]));
   fn();
   for (const e of els) {
@@ -1304,14 +1384,20 @@ function gesti(lista) {
 function trascina(lista, g, ev) {
   ev.preventDefault();
   const sez = g.dataset.grip === 'sez';
-  lista.classList.add(sez ? 'compatta' : 'trascino-riga');
+  /* misuro prima di cambiare qualsiasi cosa: l'elemento si stacca esattamente dov'è e resta sotto il dito */
   const el = g.closest(sez ? '.sez' : '.buy'); const r0 = el.getBoundingClientRect();
-  if (sez) window.scrollBy(0, 0);
-  const posto = h('div', { class: 'segnaposto' + (sez ? ' segnaposto--sez' : '') }); posto.style.height = r0.height + 'px';
+  const dy = ev.clientY - r0.top; const y0 = ev.clientY; let y = ev.clientY; let rullo = null; let mosso = false;
+  const alto0 = sez ? el.querySelector('.sez__head').getBoundingClientRect().height : r0.height;
+  const posto = h('div', { class: 'segnaposto' + (sez ? ' segnaposto--sez' : '') }); posto.style.height = alto0 + 'px';
   el.after(posto);
   Object.assign(el.style, { position: 'fixed', left: r0.left + 'px', top: r0.top + 'px', width: r0.width + 'px', zIndex: 40 });
   el.classList.add('in-volo'); lista.classList.add('trascino');
-  const dy = ev.clientY - r0.top; let y = ev.clientY; let rullo = null;
+  if (sez) {
+    /* trascinando una sezione le altre si chiudono; riallineo la pagina perché il posto resti vicino al dito */
+    lista.classList.add('compatta');
+    window.scrollBy(0, Math.round(posto.getBoundingClientRect().top - r0.top));
+  }
+  arch.occupato(true); /* niente aggiornamenti da GitHub a metà trascinamento: salvo una volta, alla fine */
   try { g.setPointerCapture(ev.pointerId); } catch (e) { /* niente */ }
   const colloca = () => {
     el.style.top = (y - dy) + 'px';
@@ -1328,25 +1414,28 @@ function trascina(lista, g, ev) {
       prima = righe.find((x) => { const b = x.getBoundingClientRect(); return y < b.top + b.height / 2; }) || padre.querySelector('.sez__vuota-t');
     }
     if (posto.parentElement === padre && posto.nextElementSibling === prima) return;
-    animaSpostamento(lista, () => padre.insertBefore(posto, prima));
+    animaSpostamento(lista, () => padre.insertBefore(posto, prima), el);
   };
   /* la velocità dipende dal tempo passato, non dai fotogrammi: uguale su ogni telefono */
   let tPrima = performance.now();
   const scorri = (t) => {
     const dt = Math.min(100, (t || performance.now()) - tPrima); tPrima = t || performance.now();
     const alto = 90; const dock = document.querySelector('.dock__in'); const basso = (dock ? dock.getBoundingClientRect().top : window.innerHeight) - 30;
-    const v = y < alto ? -((alto - y) / 5) : y > basso ? (y - basso) / 5 + 2 : 0;
+    /* scorre solo dopo che il dito si è mosso: se la riga parte vicino al dock, la pagina sta ferma */
+    const v = !mosso ? 0 : y < alto ? -((alto - y) / 5) : y > basso ? (y - basso) / 5 + 2 : 0;
     if (v) { window.scrollBy(0, Math.round(v * dt / 16)); colloca(); }
     rullo = requestAnimationFrame(scorri);
   };
   rullo = requestAnimationFrame(scorri);
-  const muovi = (e) => { y = e.clientY; colloca(); };
+  const muovi = (e) => { y = e.clientY; if (Math.abs(y - y0) > 6) mosso = true; colloca(); };
   const fine = () => {
     cancelAnimationFrame(rullo);
     g.removeEventListener('pointermove', muovi); g.removeEventListener('pointerup', fine); g.removeEventListener('pointercancel', fine);
     posto.replaceWith(el); el.removeAttribute('style'); el.classList.remove('in-volo');
-    lista.classList.remove('trascino', 'compatta', 'trascino-riga');
-    applicaOrdine(lista); render();
+    lista.classList.remove('trascino', 'compatta');
+    if (mosso) applicaOrdine(lista);
+    render();
+    arch.occupato(false);
   };
   g.addEventListener('pointermove', muovi); g.addEventListener('pointerup', fine); g.addEventListener('pointercancel', fine);
 }
@@ -1632,8 +1721,8 @@ function apriStato() {
     const draw = () => {
       const s = arch.stato(); const kids = [];
       kids.push(h('div', { class: 'card info' },
-        h('p', { class: 'info__t info__t--ico' }, icon(ICO_STATO[s.stato] || 'circle-help'), s.testo),
-        s.motivo ? h('p', { class: 'hint', text: s.motivo }) : null,
+        h('p', { class: 'info__t info__t--ico' + (['errore', 'conflitti', 'scelta', 'aggiorna'].includes(s.stato) ? ' info__t--rosso' : '') }, icon(ICO_STATO[s.stato] || 'circle-alert'), punto(fraseStato(s))),
+        s.motivo && s.stato !== 'errore' ? h('p', { class: 'hint', text: s.motivo }) : null,
         s.quando ? h('p', { class: 'hint', text: 'Riprovo da solo alle ' + new Date(s.quando).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '.' }) : null,
         s.ultimo ? h('p', { class: 'hint', text: 'Ultimo invio a GitHub: ' + quandoBreve(s.ultimo) + '.' }) : null,
         scadenzaVicina(s.scadenza) ? segnala(h('p', { class: 'hint' }), 'errore', 'Il token scade il ' + dateOf(s.scadenza).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' }) + ': creane uno nuovo e incollalo nelle Impostazioni.') : null));
