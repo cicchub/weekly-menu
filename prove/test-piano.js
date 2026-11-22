@@ -365,5 +365,27 @@ prova('lo shake solo se le proteine sono lontane e con il cibo non si arriva', (
   assert.ok(P.eShake(AN.shake) && !P.eShake(AN.pollo));
 });
 
+console.log('Cancellare righe della spesa');
+prova('una riga cancellata torna con «Annulla», al suo posto', () => {
+  const an = anagSpesa();
+  let s = P.aggiornaSpesa({ schema: 4, righe: {} }, righeDi(['mela', 'banana', 'riso'], an), '2026-11-23', true);
+  s = P.aggiungiRiga(s, 'm1', 'Detersivo');
+  const ids = Object.entries(s.righe).filter(([, r]) => r.cibo === 'banana' || r.testo === 'Detersivo').map(([id]) => id);
+  const t = P.togliRighe(s, ids);
+  assert.strictEqual(t.tolte.length, 2); assert.deepStrictEqual(vista(t.spesa, an).filter((x) => !x.endsWith(': ')), ['Frutta e verdura: Mela', 'Altro: Riso']);
+  const r = P.rimettiRighe(t.spesa, t.tolte);
+  assert.deepStrictEqual(vista(r, an).filter((x) => !x.endsWith(': ')), ['Frutta e verdura: Mela, Banana', 'Altro: Riso, Detersivo']);
+  assert.ok(!r.tolte);
+});
+prova('una riga «dal piano» cancellata non torna rigenerando, torna con un piano nuovo', () => {
+  const an = anagSpesa();
+  let s = P.aggiornaSpesa({ schema: 4, righe: {} }, righeDi(['mela', 'banana'], an), '2026-11-23', true);
+  s = P.togliRighe(s, Object.keys(s.righe).filter((id) => s.righe[id].cibo === 'banana')).spesa;
+  s = P.aggiornaSpesa(s, righeDi(['mela', 'banana'], an), '2026-11-23');
+  assert.deepStrictEqual(vista(s, an)[0], 'Frutta e verdura: Mela');
+  s = P.aggiornaSpesa(s, righeDi(['mela', 'banana'], an), '2026-11-30', true);
+  assert.deepStrictEqual(vista(s, an)[0], 'Frutta e verdura: Mela, Banana');
+});
+
 console.log('\n' + ok + ' prove riuscite, ' + ko + ' fallite');
 process.exit(ko ? 1 : 0);

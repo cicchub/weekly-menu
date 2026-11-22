@@ -24,6 +24,7 @@
   --bg:#F2F2F7; --card:#FFFFFF; --text:#000000; --text2:#6C6C70; --line:#C6C6C8;
   --accent:#C93400; --accent-fill:#FF9500; --tint:#FFF1E0; --tint-ink:#C93400; --pri:#C93400; --pri-ink:#FFFFFF;
   --fill:rgba(116,116,128,.08); --fill2:rgba(116,116,128,.18); --track:#E5E5EA;
+  --danger:#FF3B30; --danger-ink:#D70015; --danger-on:#FFFFFF;
   --m-kcal:#C93400; --m-p:#D30F45; --m-c:#0040DD; --m-g:#B25000; --m-f:#1F7A36;
   --glass:rgba(249,249,249,.94); --glass-line:rgba(60,60,67,.18); --shadow:0 8px 28px rgba(0,0,0,.12);
   --r0:#1C1C1E; --r1:#3A3A3C; --r2:#48484A; --r3:#636366; --r4:#7C7C80; --r5:#8E8E93; --r6:#AEAEB2; --r7:#C7C7CC; --r8:#D1D1D6; --r9:#E5E5EA;
@@ -36,7 +37,7 @@
     --bg:#000000; --card:#1C1C1E; --text:#FFFFFF; --text2:#AEAEB2; --line:#38383A;
     --accent:#FF9F0A; --accent-fill:#FF9F0A; --tint:#49361A; --tint-ink:#FF9F0A; --pri:#FF9F0A; --pri-ink:#000000;
     --fill:rgba(118,118,128,.18); --fill2:rgba(118,118,128,.32); --track:#2C2C2E;
-    --m-kcal:#FF9F0A; --m-p:#FF375F; --m-c:#0A84FF; --m-g:#FFD60A; --m-f:#30D158;
+    --danger:#FF453A; --danger-ink:#FF6961; --danger-on:#000000; --m-kcal:#FF9F0A; --m-p:#FF375F; --m-c:#0A84FF; --m-g:#FFD60A; --m-f:#30D158;
     --glass:rgba(28,28,30,.94); --glass-line:rgba(84,84,88,.6); --shadow:0 8px 28px rgba(0,0,0,.6);
     --r0:#FFFFFF; --r1:#E5E5EA; --r2:#D1D1D6; --r3:#AEAEB2; --r4:#8E8E93; --r5:#7C7C80; --r6:#636366; --r7:#48484A; --r8:#3A3A3C; --r9:#2C2C2E;
   }
@@ -46,7 +47,7 @@
     --bg:#000000; --card:#1C1C1E; --text:#FFFFFF; --text2:#AEAEB2; --line:#38383A;
   --accent:#FF9F0A; --accent-fill:#FF9F0A; --tint:#49361A; --tint-ink:#FF9F0A; --pri:#FF9F0A; --pri-ink:#000000;
   --fill:rgba(118,118,128,.18); --fill2:rgba(118,118,128,.32); --track:#2C2C2E;
-  --m-kcal:#FF9F0A; --m-p:#FF375F; --m-c:#0A84FF; --m-g:#FFD60A; --m-f:#30D158;
+  --danger:#FF453A; --danger-ink:#FF6961; --danger-on:#000000; --m-kcal:#FF9F0A; --m-p:#FF375F; --m-c:#0A84FF; --m-g:#FFD60A; --m-f:#30D158;
   --glass:rgba(28,28,30,.94); --glass-line:rgba(84,84,88,.6); --shadow:0 8px 28px rgba(0,0,0,.6);
   --r0:#FFFFFF; --r1:#E5E5EA; --r2:#D1D1D6; --r3:#AEAEB2; --r4:#8E8E93; --r5:#7C7C80; --r6:#636366; --r7:#48484A; --r8:#3A3A3C; --r9:#2C2C2E;
 }
@@ -241,30 +242,59 @@ main{max-width:600px;margin:0 auto;padding:4px 16px calc(120px + env(safe-area-i
 .schisc span{display:block;color:var(--text2);font-size:15px}
 .schisc li.fatto b,.schisc li.fatto span{text-decoration:line-through}
 
-/* lista della spesa: sezioni del supermercato, riordinabili con «Modifica» */
+/* lista della spesa: maniglie per riordinare, scorrimento a sinistra per eliminare, «Modifica» per selezionare */
 .spesa__head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 4px;margin-bottom:8px}
 .spesa__n{color:var(--text2);font-size:15px}
 .addrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:4px}
 .addrow .pill{min-height:50px;border-radius:12px}
+.sel__scorciatoie{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px}
 .sez{margin-top:18px}
-.sez__head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;padding:0 4px 6px}
+.sez__head{display:flex;align-items:center;gap:2px;min-height:44px;padding:0 4px 2px 0}
 .sez__t{font-size:15px;font-weight:600;color:var(--text2)}
-.sez__righe{min-height:12px}
-.sez__vuota{padding:14px 0;color:var(--text2);font-size:15px}
-.buy{display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center;gap:10px;min-height:52px;border-top:.5px solid var(--line);background:var(--card)}
+.spesa--sel .sez__head{padding-left:4px}
+.sez__righe{min-height:12px;padding:0}
+.sez--vuota{display:none}
+.trascino-riga .sez--vuota{display:block}
+.sez__vuota-t{padding:14px 16px;color:var(--text2);font-size:15px}
+.compatta .sez__righe{display:none}
+.compatta .sez{margin-top:8px}
+.buy{position:relative;overflow:hidden;border-top:.5px solid var(--line)}
 .sez__righe > .buy:first-child,.sez__righe > .segnaposto:first-child + .buy{border-top:0}
+.sez__righe > .buy:first-child{border-radius:12px 12px 0 0}
+.sez__righe > .buy:last-child{border-radius:0 0 12px 12px}
+.sez__righe > .buy:only-child{border-radius:12px}
+.buy__fronte{position:relative;z-index:1;display:grid;grid-template-columns:44px 30px minmax(0,1fr);align-items:center;gap:2px;min-height:52px;padding-right:16px;background:var(--card);touch-action:pan-y}
+.buy__dietro{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding-right:16px;background:var(--card)}
+.buy__cestino{display:grid;place-items:center;width:46px;height:46px;padding:0;border:0;border-radius:50%;background:var(--danger);color:#FFFFFF;transition:transform .15s ease}
+.buy__cestino .i{width:22px;height:22px}
+.buy.in-fondo .buy__cestino{transform:scale(1.18)}
 .buy input{width:22px;height:22px;margin:0;accent-color:var(--pri)}
-.buy__t{display:grid;gap:2px;min-height:50px;padding:6px 0;border:0;background:none;text-align:left;font-size:17px;align-content:center}
-.buy__t small{color:var(--text2);font-size:14px}
-.buy--fatta .buy__t span{text-decoration:line-through;color:var(--text2)}
-.buy--mod{grid-template-columns:minmax(0,1fr) 44px}
+.buy__t{display:block;min-height:50px;padding:6px 0;border:0;background:none;text-align:left;font-size:17px}
+.buy__testo{display:grid;gap:2px;align-content:center;min-height:38px}
+.buy__testo small{color:var(--text2);font-size:14px}
+.buy--fatta .buy__testo > span{text-decoration:line-through;color:var(--text2)}
+/* maniglia: grigia e discreta, ma con 44 punti di area di tocco */
 .grip{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:10px;background:none;color:var(--text2);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
-.grip .i{width:22px;height:22px}
-.spesa--mod,.spesa--mod *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.in-volo{box-shadow:var(--shadow);border-radius:12px;padding-left:12px;background:var(--card);opacity:.97;cursor:grabbing}
-.sez.in-volo{padding:6px 12px 12px;background:var(--bg)}
-.segnaposto{border:2px dashed var(--accent-fill);border-radius:10px;background:var(--tint);margin:4px 0}
-.trascino .sez__vuota{display:none}
+.grip .i{width:20px;height:20px;opacity:.75}
+.trascino,.trascino *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.in-volo{box-shadow:0 12px 32px rgba(0,0,0,.22);border-radius:12px !important;transform:scale(1.02);cursor:grabbing}
+.sez.in-volo{padding:0 8px;background:var(--card)}
+.segnaposto{border-radius:12px;background:var(--fill)}
+.segnaposto--sez{margin-top:8px}
+.trascino .sez__vuota-t{color:var(--accent)}
+/* selezione con «Modifica»: il cerchio come nelle app Apple */
+.buy--sel{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;width:100%;min-height:52px;padding:0 16px 0 0;border:0;border-top:.5px solid var(--line);background:var(--card);color:var(--text);text-align:left;font-size:17px}
+.sez__righe > .buy--sel:first-child{border-top:0}
+.cerchio{display:grid;place-items:center;justify-self:center;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);color:transparent}
+.cerchio .i{width:14px;height:14px}
+.scelta .cerchio{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
+.barra-sel{position:fixed;left:0;right:0;bottom:0;z-index:21;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px max(16px,calc(50% - 284px)) calc(8px + env(safe-area-inset-bottom,0px));background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-top:.5px solid var(--glass-line);color:var(--text2);font-size:15px}
+body.in-selezione .dock{display:none}
+.textbtn--danger{color:var(--danger-ink);font-weight:600}
+.textbtn[disabled]{color:var(--text2);cursor:default}
+.pill--danger{background:var(--danger-ink);color:var(--danger-on)}
+.avviso{display:flex;align-items:center;gap:14px}
+.avviso__az{min-height:36px;padding:0 2px;color:var(--accent);font-weight:600}
 
 /* alimenti */
 .alim{grid-template-columns:40px minmax(0,1fr) auto}

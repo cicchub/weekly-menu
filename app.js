@@ -84,9 +84,11 @@ function segnala(el, tipo, testo) {
   return riempi(el, testo ? icon(tipo === 'errore' ? 'triangle-alert' : 'circle-check') : null, testo || '');
 }
 let timerAvviso = null;
-function avviso(msg) {
-  const a = $('#avviso'); a.textContent = msg; a.hidden = false;
-  clearTimeout(timerAvviso); timerAvviso = setTimeout(() => { a.hidden = true; }, 5000);
+function avviso(msg, azione) {
+  const a = $('#avviso');
+  riempi(a, h('span', { text: msg }), azione ? h('button', { type: 'button', class: 'textbtn avviso__az', 'data-k': 'avviso-azione', onclick: () => { clearTimeout(timerAvviso); a.hidden = true; azione.fn(); } }, azione.etichetta) : null);
+  a.hidden = false;
+  clearTimeout(timerAvviso); timerAvviso = setTimeout(() => { a.hidden = true; }, azione ? 6000 : 5000);
 }
 /* il nome del macro, sempre scritto, con il suo colore accanto */
 const macroTag = (m, text) => h('span', { class: 'mt', style: '--mc:' + m.col }, h('i', { 'aria-hidden': 'true' }), text || m.name);
@@ -516,11 +518,14 @@ function render() {
   const y = window.scrollY; const att = document.activeElement; const fk = att && att.getAttribute && att.getAttribute('data-k');
   dopoRender = [];
   const view = $('#view');
+  if (!(v === 'settimana' && state.weekTab === 'spesa')) spesaSelezione = null;
+  rigaAperta = null;
   if (v === 'settimana') riempi(view, viewWeek());
   else if (v === 'importa') riempi(view, viewImporta());
   else if (v === 'alimenti') riempi(view, viewAlimenti());
   else riempi(view, viewDay());
   for (const f of dopoRender) f();
+  document.body.classList.toggle('in-selezione', !!spesaSelezione);
   if (y && document.documentElement.scrollHeight > y) window.scrollTo(0, y);
   if (fk) { const n = view.querySelector('[data-k="' + CSS.escape(fk) + '"]'); if (n) try { n.focus({ preventScroll: true }); } catch (e) { /* niente */ } }
   mostraStato(arch.stato());
@@ -1083,7 +1088,7 @@ async function salvaPiano(I) {
     for (const mk of mesi) salvaFile('giornate/' + mk + '.json', db.mesi[mk], 'piano dal ' + ddmm(A.dal));
     salvaFile('settimane/' + A.dal + '.json', C.settimana, 'piano dal ' + ddmm(A.dal));
     carica();
-    rigeneraSpesa(A.dal, A.al);
+    rigeneraSpesa(A.dal, A.al, true);
     state.imp = null; state.settimana = mondayOf(A.dal); state.weekTab = 'piano';
     avviso('Piano salvato: ' + Object.keys(C.giorni).length + ' giorni' + (Object.keys(C.alimentiNuovi).length ? ', ' + Object.keys(C.alimentiNuovi).length + ' alimenti nuovi' : '') + '. Lista della spesa aggiornata.');
     go('settimana');
@@ -1094,9 +1099,9 @@ async function salvaPiano(I) {
 function pianoRecente() {
   return Object.values(db.settimane).sort((a, b) => String(b.importato || '').localeCompare(String(a.importato || '')) || b.dal.localeCompare(a.dal))[0] || null;
 }
-function rigeneraSpesa(dal, al) {
+function rigeneraSpesa(dal, al, nuovo) {
   const giorni = P.dateTra(dal, al).map((k) => giornoSalvato(k)).filter(Boolean);
-  db.spesa = P.aggiornaSpesa(db.spesa, P.righeSpesa(giorni, ANAG));
+  db.spesa = P.aggiornaSpesa(db.spesa, P.righeSpesa(giorni, ANAG), dal, !!nuovo);
   salvaSpesa('spesa dal piano');
 }
 
@@ -1147,53 +1152,95 @@ function viewWeek() {
   return root;
 }
 
-/* ---------- lista della spesa: righe di testo libere, nelle sezioni del supermercato ---------- */
-let spesaModifica = false;
+/* ---------- lista della spesa: righe di testo libere, nelle sezioni del supermercato ----------
+   Gesti come nelle app Apple: la maniglia a sinistra trascina subito riga o sezione; far scorrere una riga
+   a sinistra mostra il cestino; «Modifica» serve solo a selezionare più righe da eliminare */
+let spesaSelezione = null; /* null, oppure l'insieme delle righe selezionate con «Modifica» */
+let rigaAperta = null;     /* la riga aperta con lo scorrimento laterale: una sola alla volta */
+const LARGO_CESTINO = 76;
+function chiudiRigaAperta() {
+  const r = rigaAperta; rigaAperta = null;
+  if (!r) return;
+  const f = r.querySelector('.buy__fronte'); if (f) { f.style.transition = 'transform .2s ease'; f.style.transform = ''; }
+  r.classList.remove('aperta');
+}
+function eliminaRighe(ids) {
+  const r = P.togliRighe(db.spesa, ids); if (!r.tolte.length) return;
+  db.spesa = r.spesa; salvaSpesa(r.tolte.length === 1 ? 'spesa: riga tolta' : 'spesa: righe tolte'); render();
+  avviso(r.tolte.length === 1 ? 'Riga eliminata.' : r.tolte.length + ' righe eliminate.', { etichetta: 'Annulla', fn: () => { db.spesa = P.rimettiRighe(db.spesa, r.tolte); salvaSpesa('spesa: righe rimesse'); render(); } });
+}
 function rigaSpesa(id, r, k) {
-  if (spesaModifica) {
-    return h('div', { class: 'buy buy--mod', 'data-riga': k },
-      h('span', { class: 'buy__t' }, h('span', { text: r.testo }), r.dal_piano ? h('small', { text: 'dal piano' }) : null),
-      h('button', { type: 'button', class: 'grip', 'data-grip': 'riga', 'data-k': 'grip-' + k, 'aria-label': 'Sposta «' + r.testo + '». Trascina, oppure usa le frecce su e giù' }, icon('menu')));
+  const testo = h('span', { class: 'buy__testo' }, h('span', { text: r.testo }), r.dal_piano ? h('small', { text: 'dal piano' }) : null);
+  if (spesaSelezione) {
+    const sel = spesaSelezione.has(id);
+    return h('button', { type: 'button', class: 'buy buy--sel' + (sel ? ' scelta' : ''), role: 'checkbox', 'aria-checked': String(sel), 'data-k': 'sel-' + id,
+      onclick: () => { if (sel) spesaSelezione.delete(id); else spesaSelezione.add(id); render(); } },
+      h('span', { class: 'cerchio', 'aria-hidden': 'true' }, icon('check')), testo);
   }
   const box = h('input', { type: 'checkbox', checked: !!r.fatta, 'data-k': 'sp-' + id, 'aria-label': r.testo });
-  box.addEventListener('change', () => { r.fatta = box.checked; salvaSpesa(); render(); });
-  return h('div', { class: 'buy' + (r.fatta ? ' buy--fatta' : '') }, box,
-    h('button', { type: 'button', class: 'buy__t', 'aria-label': 'Modifica: ' + r.testo, onclick: () => openRiga(id) }, h('span', { text: r.testo }), r.dal_piano ? h('small', { text: 'dal piano' }) : null));
+  /* la vista è una copia: la spunta va scritta nella lista vera */
+  box.addEventListener('change', () => { const vera = db.spesa.righe[id]; if (vera) { vera.fatta = box.checked; salvaSpesa(); } render(); });
+  const riga = h('div', { class: 'buy' + (r.fatta ? ' buy--fatta' : ''), 'data-riga': k, 'data-id': id },
+    h('div', { class: 'buy__dietro' }, h('button', { type: 'button', class: 'buy__cestino', tabindex: '-1', 'aria-label': 'Elimina «' + r.testo + '»', onclick: () => eliminaRighe([id]) }, icon('trash-2'))),
+    h('div', { class: 'buy__fronte' },
+      h('button', { type: 'button', class: 'grip', 'data-grip': 'riga', 'data-k': 'grip-' + k, 'aria-label': 'Sposta «' + r.testo + '». Trascina, oppure usa le frecce su e giù' }, icon('menu')),
+      box,
+      h('button', { type: 'button', class: 'buy__t', 'aria-label': 'Modifica: ' + r.testo, onclick: () => openRiga(id) }, testo)));
+  /* subito dopo uno scorrimento laterale, il tocco non apre la riga e non cambia la spunta */
+  riga.addEventListener('click', (e) => { if (riga.dataset.scorso && !e.target.closest('.buy__cestino')) { e.preventDefault(); e.stopPropagation(); } }, true);
+  return riga;
 }
 function viewSpesa() {
   const out = h('section', { class: 'sect' });
   const vista = P.vistaSpesa(db.spesa, ANAG);
   const righe = vista.flatMap((v) => v.righe);
   const fatte = righe.filter(([, r]) => r.fatta).length; const ultimo = pianoRecente();
+  if (spesaSelezione) for (const id of [...spesaSelezione]) if (!db.spesa.righe[id]) spesaSelezione.delete(id);
   aggiungi(out, h('div', { class: 'spesa__head' },
-    h('p', { class: 'spesa__n', text: righe.length ? (righe.length - fatte) + ' da prendere' + (fatte ? ', ' + fatte + ' prese' : '') : 'Lista vuota' }),
-    righe.length ? h('button', { type: 'button', class: 'textbtn', 'data-k': 'spesa-modifica', onclick: () => { spesaModifica = !spesaModifica; render(); } }, spesaModifica ? 'Fine' : 'Modifica') : null));
-  if (spesaModifica) aggiungi(out, h('p', { class: 'hint', text: 'Trascina le righe e le sezioni con la maniglia. Spostando un alimento in un’altra sezione cambia anche il suo reparto.' }));
-  else {
+    h('p', { class: 'spesa__n', text: spesaSelezione ? (spesaSelezione.size === 1 ? '1 riga selezionata' : spesaSelezione.size + ' righe selezionate') : righe.length ? (righe.length - fatte) + ' da prendere' + (fatte ? ', ' + fatte + ' prese' : '') : 'Lista vuota' }),
+    righe.length ? h('button', { type: 'button', class: 'textbtn', 'data-k': 'spesa-modifica', onclick: () => { spesaSelezione = spesaSelezione ? null : new Set(); chiudiRigaAperta(); render(); } }, spesaSelezione ? 'Fine' : 'Modifica') : null));
+  if (spesaSelezione) {
+    aggiungi(out, h('div', { class: 'sel__scorciatoie' },
+      h('button', { type: 'button', class: 'pill pill--plain', 'data-k': 'sel-tutte', onclick: () => { righe.forEach(([id]) => spesaSelezione.add(id)); render(); } }, 'Seleziona tutte'),
+      h('button', { type: 'button', class: 'pill pill--plain', 'data-k': 'sel-spuntate', onclick: () => { righe.forEach(([id, r]) => { if (r.fatta) spesaSelezione.add(id); }); render(); } }, 'Seleziona le spuntate'),
+      spesaSelezione.size ? h('button', { type: 'button', class: 'pill pill--plain', onclick: () => { spesaSelezione.clear(); render(); } }, 'Deseleziona') : null));
+  } else {
     const input = h('input', { class: 'field', type: 'text', autocomplete: 'off', enterkeyhint: 'done', placeholder: 'Aggiungi una riga: detersivo, caffè…', 'aria-label': 'Nuova riga della lista della spesa', 'data-k': 'spesa-nuova' });
     const nuova = () => { const v = input.value.trim(); if (!v) return; db.spesa = P.aggiungiRiga(db.spesa, nuovoId('m'), v); salvaSpesa(); render(); };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); nuova(); } });
     aggiungi(out, h('div', { class: 'addrow' }, input, h('button', { type: 'button', class: 'pill pill--tint', onclick: nuova }, 'Aggiungi')));
   }
-  const lista = h('div', { class: 'spesa' + (spesaModifica ? ' spesa--mod' : '') });
+  const lista = h('div', { class: 'spesa' + (spesaSelezione ? ' spesa--sel' : '') });
   for (const v of vista) {
-    if (!spesaModifica && !v.righe.length) continue;
-    aggiungi(lista, h('section', { class: 'sez', 'data-sez': v.sezione },
-      h('div', { class: 'sez__head' }, h('h3', { class: 'sez__t', text: v.sezione }),
-        spesaModifica ? h('button', { type: 'button', class: 'grip', 'data-grip': 'sez', 'data-k': 'grip-sez-' + v.sezione, 'aria-label': 'Sposta la sezione ' + v.sezione + '. Trascina, oppure usa le frecce su e giù' }, icon('menu')) : null),
-      h('div', { class: 'card sez__righe' }, v.righe.map(([id, r, k]) => rigaSpesa(id, r, k)),
-        spesaModifica && !v.righe.length ? h('p', { class: 'sez__vuota', text: 'Trascina qui una riga' }) : null)));
+    aggiungi(lista, h('section', { class: 'sez' + (v.righe.length ? '' : ' sez--vuota'), 'data-sez': v.sezione },
+      h('div', { class: 'sez__head' },
+        spesaSelezione ? null : h('button', { type: 'button', class: 'grip grip--sez', 'data-grip': 'sez', 'data-k': 'grip-sez-' + v.sezione, 'aria-label': 'Sposta la sezione ' + v.sezione + '. Trascina, oppure usa le frecce su e giù' }, icon('menu')),
+        h('h3', { class: 'sez__t', text: v.sezione })),
+      h('div', { class: 'card sez__righe' }, v.righe.map(([id, r, k]) => rigaSpesa(id, r, k)), v.righe.length ? null : h('p', { class: 'sez__vuota-t', text: 'Trascina qui una riga' }))));
   }
   if (!righe.length) aggiungi(out, h('p', { class: 'lead', text: 'La lista è vuota. Quando importi un piano, qui compaiono gli alimenti della settimana; puoi aggiungere anche righe tue.' }));
   else aggiungi(out, lista);
-  if (spesaModifica) trascinabile(lista);
-  else {
-    aggiungi(out, h('div', { class: 'acts' },
-      fatte ? h('button', { type: 'button', class: 'pill pill--plain', onclick: () => { for (const [id, r] of righe) if (r.fatta) delete db.spesa.righe[id]; salvaSpesa('spesa: tolte le righe spuntate'); render(); } }, 'Togli le righe spuntate (' + fatte + ')') : null,
-      ultimo ? h('button', { type: 'button', class: 'pill pill--plain', onclick: () => { rigeneraSpesa(ultimo.dal, ultimo.al); avviso('Righe dal piano rigenerate. Le tue sono rimaste, e l’ordine pure.'); render(); } }, icon('refresh-cw'), 'Rigenera dal piano') : null));
-    if (ultimo) aggiungi(out, h('p', { class: 'lead', text: 'Le righe «dal piano» vengono dal piano dal ' + dayMonth(ultimo.dal) + ' al ' + dayMonth(ultimo.al) + ': totale della settimana, senza pasti liberi, alternative e pasti già mangiati. Rigenerando cambiano solo quelle, e ogni alimento torna dove l’avevi messo.' }));
+  if (spesaSelezione) {
+    const n = spesaSelezione.size;
+    aggiungi(out, h('div', { class: 'barra-sel' },
+      h('span', { text: n ? (n === 1 ? '1 selezionata' : n + ' selezionate') : 'Tocca le righe da eliminare' }),
+      h('button', { type: 'button', class: 'textbtn textbtn--danger', 'data-k': 'sel-elimina', disabled: n ? null : true, onclick: () => confermaElimina([...spesaSelezione]) }, 'Elimina' + (n ? ' (' + n + ')' : ''))));
+  } else if (righe.length) {
+    gesti(lista);
+    aggiungi(out, h('p', { class: 'hint', text: 'Trascina con la maniglia per riordinare, anche da una sezione all’altra. Fai scorrere una riga verso sinistra per eliminarla.' }));
+    if (ultimo) aggiungi(out, h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pill pill--plain', onclick: () => { rigeneraSpesa(ultimo.dal, ultimo.al); avviso('Righe dal piano rigenerate. Le tue sono rimaste, e l’ordine pure.'); render(); } }, icon('refresh-cw'), 'Rigenera dal piano')),
+      h('p', { class: 'lead', text: 'Le righe «dal piano» vengono dal piano dal ' + dayMonth(ultimo.dal) + ' al ' + dayMonth(ultimo.al) + ': totale della settimana, senza pasti liberi, alternative e pasti già mangiati. Rigenerando cambiano solo quelle; quelle che hai eliminato tornano solo con un piano nuovo.' }));
   }
   return out;
+}
+function confermaElimina(ids) {
+  if (!ids.length) return;
+  openSheet(ids.length === 1 ? 'Eliminare la riga?' : 'Eliminare ' + ids.length + ' righe?', (body) => {
+    aggiungi(body, h('p', { class: 'hint', text: 'Le righe spariscono dalla lista della spesa. Subito dopo puoi ancora annullare.' }),
+      h('div', { class: 'acts' },
+        h('button', { type: 'button', class: 'pill pill--danger pill--wide', 'data-k': 'conferma-elimina', onclick: () => { spesaSelezione = null; closeSheet(); eliminaRighe(ids); } }, ids.length === 1 ? 'Elimina la riga' : 'Elimina ' + ids.length + ' righe'),
+        h('button', { type: 'button', class: 'pill pill--plain pill--wide', onclick: closeSheet }, 'Annulla')));
+  }, 'info');
 }
 /* l'ordine che si vede diventa quello ricordato; un alimento spostato di sezione cambia reparto */
 function applicaOrdine(lista) {
@@ -1205,50 +1252,26 @@ function applicaOrdine(lista) {
   salvaSpesa('spesa: ordine');
   return r;
 }
-/* trascinamento con il dito (o il mouse) sulla maniglia; con la tastiera, frecce su e giù */
-function trascinabile(lista) {
+/* le altre righe scivolano per fare posto (animazione FLIP) */
+function animaSpostamento(lista, fn) {
+  const els = [...lista.querySelectorAll('.buy:not(.in-volo), .sez:not(.in-volo)')];
+  const prima = new Map(els.map((e) => [e, e.getBoundingClientRect().top]));
+  fn();
+  for (const e of els) {
+    const d = prima.get(e) - e.getBoundingClientRect().top;
+    if (!d) continue;
+    e.style.transition = 'none'; e.style.transform = 'translateY(' + d + 'px)';
+    requestAnimationFrame(() => { e.style.transition = 'transform .15s ease'; e.style.transform = ''; });
+  }
+}
+function gesti(lista) {
   lista.addEventListener('pointerdown', (ev) => {
-    const g = ev.target.closest('.grip'); if (!g || (ev.button !== undefined && ev.button !== 0)) return;
-    ev.preventDefault();
-    const sez = g.dataset.grip === 'sez';
-    const el = g.closest(sez ? '.sez' : '.buy'); const r0 = el.getBoundingClientRect();
-    const posto = h('div', { class: 'segnaposto' + (sez ? ' segnaposto--sez' : '') }); posto.style.height = r0.height + 'px';
-    el.after(posto);
-    Object.assign(el.style, { position: 'fixed', left: r0.left + 'px', top: r0.top + 'px', width: r0.width + 'px', zIndex: 40 });
-    el.classList.add('in-volo'); lista.classList.add('trascino');
-    const dy = ev.clientY - r0.top; let y = ev.clientY; let rullo = null;
-    try { g.setPointerCapture(ev.pointerId); } catch (e) { /* niente */ }
-    const colloca = () => {
-      el.style.top = (y - dy) + 'px';
-      if (sez) {
-        const altre = [...lista.querySelectorAll('.sez')].filter((x) => x !== el);
-        const dopo = altre.find((x) => { const b = x.getBoundingClientRect(); return y < b.top + b.height / 2; });
-        if (dopo) lista.insertBefore(posto, dopo); else lista.append(posto);
-      } else {
-        const sezioni = [...lista.querySelectorAll('.sez')];
-        let dest = sezioni.find((x) => { const b = x.getBoundingClientRect(); return y >= b.top && y <= b.bottom; });
-        if (!dest) dest = y < sezioni[0].getBoundingClientRect().top ? sezioni[0] : sezioni[sezioni.length - 1];
-        const cont = dest.querySelector('.sez__righe');
-        const righe = [...cont.querySelectorAll('.buy')].filter((x) => x !== el);
-        const dopo = righe.find((x) => { const b = x.getBoundingClientRect(); return y < b.top + b.height / 2; });
-        if (dopo) cont.insertBefore(posto, dopo); else cont.insertBefore(posto, cont.querySelector('.sez__vuota'));
-      }
-    };
-    const scorri = () => {
-      const bordo = 90; const giu = window.innerHeight - y;
-      const v = y < bordo ? -Math.ceil((bordo - y) / 6) : giu < bordo + 70 ? Math.ceil((bordo + 70 - giu) / 6) : 0;
-      if (v) { window.scrollBy(0, v); colloca(); }
-      rullo = requestAnimationFrame(scorri);
-    };
-    rullo = requestAnimationFrame(scorri);
-    const muovi = (e) => { y = e.clientY; colloca(); };
-    const fine = () => {
-      cancelAnimationFrame(rullo);
-      g.removeEventListener('pointermove', muovi); g.removeEventListener('pointerup', fine); g.removeEventListener('pointercancel', fine);
-      posto.replaceWith(el); el.removeAttribute('style'); el.classList.remove('in-volo'); lista.classList.remove('trascino');
-      applicaOrdine(lista); render();
-    };
-    g.addEventListener('pointermove', muovi); g.addEventListener('pointerup', fine); g.addEventListener('pointercancel', fine);
+    if (ev.button !== undefined && ev.button !== 0) return;
+    const g = ev.target.closest('.grip');
+    if (g) { chiudiRigaAperta(); trascina(lista, g, ev); return; }
+    const riga = ev.target.closest('.buy');
+    if (rigaAperta && rigaAperta !== riga) chiudiRigaAperta();
+    if (riga && !ev.target.closest('.buy__cestino')) scorriRiga(riga, ev);
   });
   lista.addEventListener('keydown', (ev) => {
     const g = ev.target.closest('.grip'); if (!g || (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown')) return;
@@ -1266,7 +1289,7 @@ function trascinabile(lista) {
         const s0 = el.closest('.sez'); const s1 = su ? s0.previousElementSibling : s0.nextElementSibling;
         if (!s1) return;
         const c1 = s1.querySelector('.sez__righe');
-        if (su) c1.insertBefore(el, c1.querySelector('.sez__vuota')); else c1.insertBefore(el, c1.firstChild);
+        if (su) c1.insertBefore(el, c1.querySelector('.sez__vuota-t')); else c1.insertBefore(el, c1.firstChild);
       }
     }
     applicaOrdine(lista);
@@ -1277,6 +1300,90 @@ function trascinabile(lista) {
     const n = document.querySelector('[data-k="' + CSS.escape(chiave) + '"]'); if (n) n.focus();
   });
 }
+/* trascinamento dalla maniglia: parte subito, la riga si solleva, le altre fanno posto, vicino ai bordi la lista scorre */
+function trascina(lista, g, ev) {
+  ev.preventDefault();
+  const sez = g.dataset.grip === 'sez';
+  lista.classList.add(sez ? 'compatta' : 'trascino-riga');
+  const el = g.closest(sez ? '.sez' : '.buy'); const r0 = el.getBoundingClientRect();
+  if (sez) window.scrollBy(0, 0);
+  const posto = h('div', { class: 'segnaposto' + (sez ? ' segnaposto--sez' : '') }); posto.style.height = r0.height + 'px';
+  el.after(posto);
+  Object.assign(el.style, { position: 'fixed', left: r0.left + 'px', top: r0.top + 'px', width: r0.width + 'px', zIndex: 40 });
+  el.classList.add('in-volo'); lista.classList.add('trascino');
+  const dy = ev.clientY - r0.top; let y = ev.clientY; let rullo = null;
+  try { g.setPointerCapture(ev.pointerId); } catch (e) { /* niente */ }
+  const colloca = () => {
+    el.style.top = (y - dy) + 'px';
+    let padre; let prima;
+    if (sez) {
+      const altre = [...lista.querySelectorAll('.sez')].filter((x) => x !== el);
+      prima = altre.find((x) => { const b = x.getBoundingClientRect(); return y < b.top + b.height / 2; }) || null; padre = lista;
+    } else {
+      const sezioni = [...lista.querySelectorAll('.sez')];
+      let dest = sezioni.find((x) => { const b = x.getBoundingClientRect(); return y >= b.top && y <= b.bottom; });
+      if (!dest) dest = y < sezioni[0].getBoundingClientRect().top ? sezioni[0] : sezioni[sezioni.length - 1];
+      padre = dest.querySelector('.sez__righe');
+      const righe = [...padre.querySelectorAll('.buy')].filter((x) => x !== el);
+      prima = righe.find((x) => { const b = x.getBoundingClientRect(); return y < b.top + b.height / 2; }) || padre.querySelector('.sez__vuota-t');
+    }
+    if (posto.parentElement === padre && posto.nextElementSibling === prima) return;
+    animaSpostamento(lista, () => padre.insertBefore(posto, prima));
+  };
+  /* la velocità dipende dal tempo passato, non dai fotogrammi: uguale su ogni telefono */
+  let tPrima = performance.now();
+  const scorri = (t) => {
+    const dt = Math.min(100, (t || performance.now()) - tPrima); tPrima = t || performance.now();
+    const alto = 90; const dock = document.querySelector('.dock__in'); const basso = (dock ? dock.getBoundingClientRect().top : window.innerHeight) - 30;
+    const v = y < alto ? -((alto - y) / 5) : y > basso ? (y - basso) / 5 + 2 : 0;
+    if (v) { window.scrollBy(0, Math.round(v * dt / 16)); colloca(); }
+    rullo = requestAnimationFrame(scorri);
+  };
+  rullo = requestAnimationFrame(scorri);
+  const muovi = (e) => { y = e.clientY; colloca(); };
+  const fine = () => {
+    cancelAnimationFrame(rullo);
+    g.removeEventListener('pointermove', muovi); g.removeEventListener('pointerup', fine); g.removeEventListener('pointercancel', fine);
+    posto.replaceWith(el); el.removeAttribute('style'); el.classList.remove('in-volo');
+    lista.classList.remove('trascino', 'compatta', 'trascino-riga');
+    applicaOrdine(lista); render();
+  };
+  g.addEventListener('pointermove', muovi); g.addEventListener('pointerup', fine); g.addEventListener('pointercancel', fine);
+}
+/* scorrimento laterale: parte solo se il movimento è soprattutto orizzontale; fino in fondo elimina */
+function scorriRiga(riga, ev) {
+  const fronte = riga.querySelector('.buy__fronte'); if (!fronte) return;
+  const x0 = ev.clientX; const y0 = ev.clientY; const base = riga === rigaAperta ? -LARGO_CESTINO : 0;
+  const W = riga.offsetWidth; let modo = null; let dx = base;
+  const via = () => { window.removeEventListener('pointermove', muovi); window.removeEventListener('pointerup', su); window.removeEventListener('pointercancel', su); };
+  const segnaScorso = () => { riga.dataset.scorso = '1'; setTimeout(() => { delete riga.dataset.scorso; }, 350); };
+  function muovi(e) {
+    const mx = e.clientX - x0; const my = e.clientY - y0;
+    if (!modo) {
+      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      modo = Math.abs(mx) > Math.abs(my) * 1.4 ? 'x' : 'y';
+      if (modo === 'y') { via(); if (base) chiudiRigaAperta(); return; }
+      fronte.style.transition = 'none';
+    }
+    dx = Math.min(0, base + mx);
+    fronte.style.transform = 'translateX(' + dx + 'px)';
+    riga.classList.toggle('in-fondo', -dx > W * 0.6);
+  }
+  function su() {
+    via();
+    if (modo === null) { if (base) { chiudiRigaAperta(); segnaScorso(); } return; }
+    if (modo !== 'x') return;
+    segnaScorso();
+    fronte.style.transition = 'transform .2s ease';
+    if (-dx > W * 0.6) { rigaAperta = null; fronte.style.transform = 'translateX(-100%)'; setTimeout(() => eliminaRighe([riga.dataset.id]), 180); }
+    else if (-dx > LARGO_CESTINO / 2) { fronte.style.transform = 'translateX(-' + LARGO_CESTINO + 'px)'; riga.classList.add('aperta'); riga.classList.remove('in-fondo'); rigaAperta = riga; }
+    else { fronte.style.transform = ''; riga.classList.remove('aperta', 'in-fondo'); if (rigaAperta === riga) rigaAperta = null; }
+  }
+  window.addEventListener('pointermove', muovi); window.addEventListener('pointerup', su); window.addEventListener('pointercancel', su);
+}
+/* toccando altrove o scorrendo la pagina, la riga aperta si richiude */
+document.addEventListener('pointerdown', (e) => { if (rigaAperta && !rigaAperta.contains(e.target)) chiudiRigaAperta(); }, true);
+window.addEventListener('scroll', () => { if (rigaAperta) chiudiRigaAperta(); }, { passive: true });
 function openRiga(id) {
   const r = db.spesa.righe[id]; if (!isObj(r)) return;
   openSheet('Riga della spesa', (body) => {

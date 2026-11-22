@@ -661,8 +661,14 @@ function ordinaSpesa(spesa, disposizione, anagrafica) {
 }
 /* sostituisce solo le righe «dal piano»: le righe scritte a mano restano, le spunte delle righe uguali si conservano,
    e ogni alimento torna al posto ricordato (i nuovi in fondo alla loro sezione) */
-function aggiornaSpesa(spesa, righe) {
+/* piano = la data d'inizio del piano da cui vengono le righe; nuovo = true quando il piano è appena stato importato.
+   Le righe «dal piano» cancellate a mano restano fuori finché non arriva un piano nuovo */
+function aggiornaSpesa(spesa, righe, piano, nuovo) {
   const s = migraSpesa(spesa);
+  if (piano) s.piano = piano;
+  if (nuovo || (isObj(s.tolte) && s.tolte.piano !== s.piano)) delete s.tolte;
+  const tolte = new Set(isObj(s.tolte) && Array.isArray(s.tolte.cibi) ? s.tolte.cibi : []);
+  righe = righe.filter((r) => !tolte.has(r.cibo));
   const fatte = new Set(Object.values(s.righe).filter((r) => isObj(r) && r.dal_piano && r.fatta).map((r) => r.testo));
   const out = {};
   for (const [id, r] of Object.entries(s.righe)) if (isObj(r) && !r.dal_piano) out[id] = r;
@@ -672,6 +678,28 @@ function aggiornaSpesa(spesa, righe) {
     if (!(Array.isArray(s.posti[sez]) && s.posti[sez].includes(k))) colloca(s, k, sez);
   });
   s.righe = out;
+  return s;
+}
+/* cancella delle righe; restituisce quello che serve per «Annulla». I posti ricordati restano */
+function togliRighe(spesa, ids) {
+  const s = migraSpesa(spesa); const tolte = [];
+  for (const id of ids) {
+    const r = s.righe[id]; if (!isObj(r)) continue;
+    tolte.push([id, clona(r)]); delete s.righe[id];
+    if (r.dal_piano && r.cibo) {
+      if (!isObj(s.tolte) || s.tolte.piano !== s.piano) s.tolte = { piano: s.piano || null, cibi: [] };
+      if (!s.tolte.cibi.includes(r.cibo)) s.tolte.cibi.push(r.cibo);
+    }
+  }
+  return { spesa: s, tolte };
+}
+function rimettiRighe(spesa, tolte) {
+  const s = migraSpesa(spesa);
+  for (const [id, r] of tolte) {
+    s.righe[id] = clona(r);
+    if (r.dal_piano && r.cibo && isObj(s.tolte)) s.tolte.cibi = s.tolte.cibi.filter((c) => c !== r.cibo);
+  }
+  if (isObj(s.tolte) && !s.tolte.cibi.length) delete s.tolte;
   return s;
 }
 /* una riga scritta a mano: va in «Altro», in fondo */
@@ -774,7 +802,7 @@ const Piano = {
   normalizza, chiaveNome, somiglianza, piuSimile, idDaNome, dataValida, spostaData, dateTra, quantita,
   valori, zero, somma, perGrammi, vociDi, totaleVoci, totalePasto, totaleGiorno, intervalliDi, vicinoDi, valuta, lontani, descriviStato, migraObiettivi,
   giornoVuoto, haContenuto, sostituisci, estrai, analizza, stato, costruisci, calcolaPreparazioni,
-  repartoDi, migraAlimenti, righeSpesa, chiaveRiga, migraSpesa, sezioneDi, vistaSpesa, ordinaSpesa, aggiornaSpesa, aggiungiRiga,
+  repartoDi, migraAlimenti, righeSpesa, chiaveRiga, migraSpesa, sezioneDi, vistaSpesa, ordinaSpesa, aggiornaSpesa, aggiungiRiga, togliRighe, rimettiRighe,
   eShake, consigli,
 };
 root.Piano = Piano;
