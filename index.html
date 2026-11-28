@@ -70,11 +70,12 @@ main{max-width:600px;margin:0 auto;padding:4px 16px calc(120px + env(safe-area-i
 .i{display:block;flex:none;width:22px;height:22px}
 
 /* titolo grande, come nelle app di Apple */
-.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-top:10px}
-.top h1{font-size:34px;font-weight:700;letter-spacing:0.01em;line-height:1.15}
+.top{padding-top:4px}
+.top__bar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.top__sx{display:flex;align-items:center;min-width:0}
+.top__r{display:flex;align-items:center;gap:8px;flex:none;margin-left:auto}
+.top h1{margin-top:2px;font-size:34px;font-weight:700;letter-spacing:0.01em;line-height:1.15;overflow-wrap:anywhere}
 .top p{margin-top:2px;color:var(--text2);font-size:15px}
-.top__l{min-width:0}
-.top__r{display:flex;align-items:center;gap:8px;flex:none;padding-bottom:4px}
 
 /* il nome del macro con il suo colore */
 .mt{display:inline-flex;align-items:center;gap:6px;color:var(--mc);font-weight:600}
@@ -276,6 +277,11 @@ main{max-width:600px;margin:0 auto;padding:4px 16px calc(120px + env(safe-area-i
 .buy__t{display:block;min-height:50px;padding:6px 0;border:0;background:none;text-align:left;font-size:17px}
 .buy__testo{display:grid;gap:2px;align-content:center;min-height:38px}
 .buy__testo small{color:var(--text2);font-size:14px}
+.spfoto{display:grid;place-items:center;padding:8px 0 4px}
+.th--foto{width:min(100%,240px);height:auto;aspect-ratio:1;border-radius:20px;font-size:84px}
+.spinfo{display:grid;gap:4px;margin-top:12px;padding:14px 16px}
+.spinfo__t{font-size:17px;font-weight:600}
+.spinfo__s{color:var(--text2);font-size:15px}
 .buy--fatta .buy__testo > span{text-decoration:line-through;color:var(--text2)}
 /* maniglia: grigia e discreta, ma con 44 punti di area di tocco */
 .grip{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:10px;background:none;color:var(--text2);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
@@ -501,7 +507,7 @@ details.aiuto li{margin-top:6px}
 .piu--fatto{color:var(--pri-ink)}
 .piu--fatto::before{background:var(--pri)}
 .empty--0{border-top:0}
-.indietro{display:inline-flex;align-items:center;gap:2px;min-height:44px;margin-top:6px;padding:0;border:0;background:none;color:var(--accent);font-size:17px}
+.indietro{display:inline-flex;align-items:center;gap:2px;min-height:44px;margin-left:-6px;padding:0;border:0;background:none;color:var(--accent);font-size:17px}
 .indietro .i{width:22px;height:22px}
 /* reparti */
 .reparti{padding:0;overflow:hidden}

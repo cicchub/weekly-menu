@@ -804,23 +804,72 @@ function pulisciSpesa(spesa, adesso) {
   const t = togliRighe(s, via);
   return { spesa: t.spesa, cambiato: true, tolte: t.tolte };
 }
-/* le righe «dal piano»: totale della settimana per alimento, senza pasti liberi, alternative e pasti già mangiati */
-function righeSpesa(giorni, anagrafica) {
-  const tot = {};
-  for (const day of giorni) {
-    for (const m of Object.values(isObj(day) && isObj(day.pasti) ? day.pasti : {})) {
-      if (!isObj(m) || m.libero || m.mangiato) continue;
-      for (const { e } of vociDi(m)) if (e.cibo && +e.g > 0) tot[e.cibo] = (tot[e.cibo] || 0) + +e.g;
+/* le righe «dal piano»: totale della settimana per alimento, senza pasti liberi, alternative e pasti già mangiati.
+   date[i] è la data di giorni[i]: serve a dire quando si mangia («lun pranzo») */
+function righeSpesa(giorni, anagrafica, date) {
+  const tot = {}; const quando = {};
+  giorni.forEach((day, i) => {
+    const data = Array.isArray(date) && /^\d{4}-\d{2}-\d{2}$/.test(date[i]) ? date[i] : null;
+    const pasti = Object.entries(isObj(day) && isObj(day.pasti) ? day.pasti : {}).filter(([, m]) => isObj(m))
+      .sort((a, b) => String(a[1].ora || '').localeCompare(String(b[1].ora || '')));
+    for (const [pid, m] of pasti) {
+      if (m.libero || m.mangiato) continue;
+      for (const { e } of vociDi(m)) {
+        if (!e.cibo || !(+e.g > 0)) continue;
+        tot[e.cibo] = (tot[e.cibo] || 0) + +e.g;
+        if (!data) continue;
+        const pasto = typeof m.nome === 'string' && m.nome.trim() ? m.nome.trim() : pid;
+        const l = quando[e.cibo] || (quando[e.cibo] = []);
+        if (!l.some((q) => q.data === data && q.pasto === pasto)) l.push({ data, pasto });
+      }
     }
-  }
-  const righe = Object.entries(tot).map(([cibo, g]) => {
+  });
+  const righe = Object.entries(tot).map(([cibo, g0]) => {
+    const g = tondo(g0, 1);
     const a = isObj(anagrafica[cibo]) ? anagrafica[cibo] : {};
     const conf = +a.confezione_g || 0; const n = conf ? Math.ceil(g / conf - 1e-9) : 0;
     const reparto = repartoDi(a.reparto);
-    const testo = (a.nome || cibo) + ' · ' + quantitaDi(a, g) + (n ? ' (' + n + (n === 1 ? ' confezione' : ' confezioni') + ' da ' + quantitaDi(a, conf) + ')' : '');
-    return { cibo, g, confezioni: n, reparto, testo, nome: a.nome || cibo };
+    /* il testo di prima, solo per riconoscere le spunte delle righe salvate prima di grammi e pasti */
+    const testoVecchio = (a.nome || cibo) + ' · ' + quantitaDi(a, g) + (n ? ' (' + n + (n === 1 ? ' confezione' : ' confezioni') + ' da ' + quantitaDi(a, conf) + ')' : '');
+    const r = { cibo, g, confezioni: n, reparto, testo: titoloSpesa(a, cibo, g), testoVecchio, nome: a.nome || cibo };
+    if (quando[cibo]) r.pasti = quando[cibo].sort((x, y) => x.data.localeCompare(y.data));
+    return r;
   });
   return righe.sort((x, y) => REP.indexOf(x.reparto) - REP.indexOf(y.reparto) || x.nome.localeCompare(y.nome, 'it'));
+}
+/* il testo della riga: «2 × Petto di pollo (260 g)» con la confezione; senza, «Avocado, 140 g» o «3 uova».
+   A pezzi si compra un numero intero di pezzi, arrotondato per eccesso */
+function titoloSpesa(a, cibo, g) {
+  a = isObj(a) ? a : {}; const nome = a.nome || cibo; const u = unitaDi(a); g = +g || 0;
+  const conf = +a.confezione_g || 0;
+  if (conf) return Math.ceil(g / conf - 1e-9) + ' × ' + nome + ' (' + quantitaDi(a, conf) + ')';
+  if (u.tipo === 'pezzo') {
+    const x = g / u.peso; const r = pezziTondi(x); const n = Math.max(1, Math.ceil(r || x));
+    const q = nomePezzi(u, n); const nn = normalizza(nome);
+    return nn === normalizza(u.plurale) || nn === normalizza(u.singolare) ? q : nome + ', ' + q;
+  }
+  return nome + ', ' + quantitaDi(a, g);
+}
+const GIORNI_CORTI = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
+/* «lun pranzo, mar pranzo, gio cena»; oltre tre pasti, i primi due e «e altri N» */
+function quandoSpesa(pasti) {
+  const l = (Array.isArray(pasti) ? pasti : []).filter((q) => isObj(q) && /^\d{4}-\d{2}-\d{2}$/.test(q.data))
+    .map((q) => GIORNI_CORTI[new Date(q.data + 'T12:00:00Z').getUTCDay()] + ' ' + String(q.pasto || '').toLowerCase());
+  return l.length > 3 ? l.slice(0, 2).join(', ') + ' e altri ' + (l.length - 2) : l.join(', ');
+}
+/* come si legge una riga della lista: {titolo, sotto}. Le righe dal piano si scrivono con l'anagrafica di adesso,
+   così se cambi nome o confezione la riga si aggiorna; le righe scritte a mano (e quelle salvate prima dei grammi) restano il loro testo */
+function vistaRiga(r, anagrafica) {
+  if (!isObj(r)) return { titolo: '', sotto: '' };
+  const a = r.dal_piano && r.cibo && isObj(anagrafica) && isObj(anagrafica[r.cibo]) ? anagrafica[r.cibo] : null;
+  if (!a || !(+r.g > 0)) return { titolo: r.testo, sotto: '' };
+  const quando = quandoSpesa(r.pasti);
+  if (+a.confezione_g > 0) {
+    const u = unitaDi(a); const q = quantitaDi(a, r.g);
+    const verbo = u.tipo === 'pezzo' && pezziTondi(r.g / u.peso) > 1 ? 'Servono ' : 'Serve ';
+    return { titolo: titoloSpesa(a, r.cibo, r.g), sotto: verbo + q + (quando ? ': ' + quando : '') };
+  }
+  return { titolo: titoloSpesa(a, r.cibo, r.g), sotto: quando ? 'Per ' + quando : '' };
 }
 /* la lista ricorda l'ordine: «sezioni» è l'ordine delle sezioni, «posti» la posizione di ogni voce nella sua sezione.
    Una voce è «c:<alimento>» per le righe dal piano e «r:<id>» per le righe scritte a mano. I posti restano anche
@@ -915,12 +964,17 @@ function aggiornaSpesa(spesa, righe, piano, nuovo) {
   if (nuovo || (isObj(s.tolte) && s.tolte.piano !== s.piano)) delete s.tolte;
   const tolte = new Set(isObj(s.tolte) && Array.isArray(s.tolte.cibi) ? s.tolte.cibi : []);
   righe = righe.filter((r) => !tolte.has(r.cibo));
-  const fatte = new Map(Object.values(s.righe).filter((r) => isObj(r) && r.dal_piano && r.fatta).map((r) => [r.testo, r.fatta_il]));
+  /* la spunta resta se l'alimento e i grammi sono gli stessi (per le righe salvate prima dei grammi conta il testo di allora) */
+  const chiaveSpunta = (cibo, g) => cibo + '|' + tondo(+g || 0, 1);
+  const fatte = new Map(Object.values(s.righe).filter((r) => isObj(r) && r.dal_piano && r.fatta).map((r) => [+r.g > 0 ? chiaveSpunta(r.cibo, r.g) : 't:' + r.testo, r.fatta_il]));
   const out = {};
   for (const [id, r] of Object.entries(s.righe)) if (isObj(r) && !r.dal_piano) out[id] = r;
   righe.forEach((r, i) => {
-    const nr = { testo: r.testo, fatta: fatte.has(r.testo), dal_piano: true, cibo: r.cibo };
-    if (nr.fatta && fatte.get(r.testo)) nr.fatta_il = fatte.get(r.testo);
+    const ks = [chiaveSpunta(r.cibo, r.g), 't:' + (r.testoVecchio || r.testo), 't:' + r.testo].find((x) => fatte.has(x));
+    const nr = { testo: r.testo, fatta: !!ks, dal_piano: true, cibo: r.cibo };
+    if (+r.g > 0) nr.g = tondo(+r.g, 1);
+    if (Array.isArray(r.pasti) && r.pasti.length) nr.pasti = r.pasti.map((q) => ({ data: q.data, pasto: q.pasto }));
+    if (ks && fatte.get(ks)) nr.fatta_il = fatte.get(ks);
     out['p' + String(i).padStart(3, '0')] = nr;
     const k = 'c:' + r.cibo; const sez = repartoDi(r.reparto);
     if (!(Array.isArray(s.posti[sez]) && s.posti[sez].includes(k))) colloca(s, k, sez);
@@ -1050,7 +1104,7 @@ const Piano = {
   normalizza, chiaveNome, somiglianza, piuSimile, idDaNome, dataValida, spostaData, dateTra, quantita,
   valori, zero, somma, perGrammi, vociDi, totaleVoci, totalePasto, totaleGiorno, intervalliDi, vicinoDi, valuta, lontani, descriviStato, migraObiettivi,
   giornoVuoto, haContenuto, sostituisci, estrai, analizza, stato, costruisci, calcolaPreparazioni,
-  repartoDi, repartiValidi, impostaReparti, repartiInUso, rinominaReparto, eliminaReparto, aggiungiReparto, migraAlimenti, righeSpesa,
+  repartoDi, repartiValidi, impostaReparti, repartiInUso, rinominaReparto, eliminaReparto, aggiungiReparto, migraAlimenti, righeSpesa, titoloSpesa, quandoSpesa, vistaRiga,
   unitaDi, unitaValida, quantitaDi, quantitaParti, siglaUnita, passoDi, inUnita, daUnita, cerca, leggiEtichetta, pulisciSpesa, DURATA_SPUNTA, chiaveRiga, migraSpesa, sezioneDi, vistaSpesa, ordinaSpesa, aggiornaSpesa, aggiungiRiga, togliRighe, rimettiRighe,
   eShake, consigli,
 };

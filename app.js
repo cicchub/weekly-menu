@@ -486,12 +486,16 @@ function mostraStato(s) {
 }
 const punto = (t) => /[.…!?]$/.test(t) ? t : t + '.';
 function scadenzaVicina(s) { if (!s) return false; const d = dateOf(s) - new Date(); return d < 7 * 864e5; }
-function testata(titolo, sotto, extra) {
+/* intestazione come nelle app di Apple: in alto la barra dei pulsanti (indietro a sinistra, azioni a destra),
+   sotto il titolo grande su una riga sua, che nessun pulsante copre */
+function testata(titolo, sotto, extra, indietro) {
   return h('header', { class: 'top' },
-    h('div', { class: 'top__l' }, h('h1', { text: titolo }), sotto ? h('p', { text: sotto }) : null),
-    h('div', { class: 'top__r' }, extra || null,
-      h('button', { type: 'button', class: 'round sync', 'data-sync': '', 'data-k': 'stato-sync', onclick: apriStato }),
-      h('button', { type: 'button', class: 'round', 'aria-label': 'Impostazioni', onclick: apriImpostazioni }, icon('gear'))));
+    h('div', { class: 'top__bar' },
+      h('div', { class: 'top__sx' }, indietro || null),
+      h('div', { class: 'top__r' }, extra || null,
+        h('button', { type: 'button', class: 'round sync', 'data-sync': '', 'data-k': 'stato-sync', onclick: apriStato }),
+        h('button', { type: 'button', class: 'round', 'aria-label': 'Impostazioni', onclick: apriImpostazioni }, icon('gear')))),
+    h('h1', { text: titolo }), sotto ? h('p', { text: sotto }) : null);
 }
 
 /* ---------- navigazione ---------- */
@@ -1138,8 +1142,8 @@ function viewImporta() {
   if (!state.imp) state.imp = nuovaImportazione();
   const I = state.imp;
   const root = h('div');
-  aggiungi(root, h('button', { type: 'button', class: 'indietro', 'data-k': 'torna-settimana', onclick: () => go('settimana') }, icon('back'), 'Settimana'),
-    testata('Importa', 'Il piano della settimana'));
+  aggiungi(root, testata('Importa', 'Il piano della settimana', null,
+    h('button', { type: 'button', class: 'indietro', 'data-k': 'torna-settimana', onclick: () => go('settimana') }, icon('back'), 'Settimana')));
   const area = h('textarea', { class: 'field area', rows: '8', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', placeholder: 'Incolla qui il piano che ti ha dato Claude', 'aria-label': 'Testo del piano', 'data-k': 'imp-testo' });
   area.value = I.testo;
   area.addEventListener('input', () => { I.testo = area.value; });
@@ -1260,8 +1264,8 @@ function pianoRecente() {
   return Object.values(db.settimane).sort((a, b) => String(b.importato || '').localeCompare(String(a.importato || '')) || b.dal.localeCompare(a.dal))[0] || null;
 }
 function rigeneraSpesa(dal, al, nuovo) {
-  const giorni = P.dateTra(dal, al).map((k) => giornoSalvato(k)).filter(Boolean);
-  db.spesa = P.aggiornaSpesa(db.spesa, P.righeSpesa(giorni, ANAG), dal, !!nuovo);
+  const date = P.dateTra(dal, al).filter((k) => giornoSalvato(k));
+  db.spesa = P.aggiornaSpesa(db.spesa, P.righeSpesa(date.map(giornoSalvato), ANAG, date), dal, !!nuovo);
   salvaSpesa('spesa dal piano');
 }
 
@@ -1324,15 +1328,18 @@ function eliminaRighe(ids) {
   db.spesa = r.spesa; salvaSpesa(r.tolte.length === 1 ? 'spesa: riga tolta' : 'spesa: righe tolte'); render();
   avviso(r.tolte.length === 1 ? 'Riga eliminata.' : r.tolte.length + ' righe eliminate.', { etichetta: 'Annulla', fn: () => { db.spesa = P.rimettiRighe(db.spesa, r.tolte); salvaSpesa('spesa: righe rimesse'); render(); } });
 }
+/* una riga è collegata quando viene dal piano e l'alimento è ancora in anagrafica: il tocco apre la sua scheda con la foto */
+const rigaCollegata = (r) => !!(isObj(r) && r.dal_piano && r.cibo && ANAG[r.cibo]);
 function rigaSpesa(id, r, k) {
-  const testo = h('span', { class: 'buy__testo' }, h('span', { text: r.testo }), r.dal_piano ? h('small', { text: 'dal piano' }) : null);
+  const v = P.vistaRiga(r, ANAG); const coll = rigaCollegata(r);
+  const testo = h('span', { class: 'buy__testo' }, h('span', { text: v.titolo }), v.sotto ? h('small', { text: v.sotto }) : null);
   if (spesaSelezione) {
     const sel = spesaSelezione.has(id);
     return h('button', { type: 'button', class: 'buy buy--sel' + (sel ? ' scelta' : ''), role: 'checkbox', 'aria-checked': String(sel), 'data-k': 'sel-' + id,
       onclick: () => { if (sel) spesaSelezione.delete(id); else spesaSelezione.add(id); render(); } },
       h('span', { class: 'cerchio', 'aria-hidden': 'true' }, icon('check')), testo);
   }
-  const box = h('input', { type: 'checkbox', checked: !!r.fatta, 'data-k': 'sp-' + id, 'aria-label': r.testo });
+  const box = h('input', { type: 'checkbox', checked: !!r.fatta, 'data-k': 'sp-' + id, 'aria-label': v.titolo });
   /* la vista è una copia: la spunta va scritta nella lista vera */
   box.addEventListener('change', () => {
     const vera = db.spesa.righe[id];
@@ -1340,11 +1347,11 @@ function rigaSpesa(id, r, k) {
     const prima = posizioniRighe(); render(); scivolaRighe(prima);
   });
   const riga = h('div', { class: 'buy' + (r.fatta ? ' buy--fatta' : ''), 'data-riga': k, 'data-id': id },
-    h('div', { class: 'buy__dietro' }, h('button', { type: 'button', class: 'buy__cestino', tabindex: '-1', 'aria-label': 'Elimina «' + r.testo + '»', onclick: () => eliminaRighe([id]) }, icon('trash-2'))),
+    h('div', { class: 'buy__dietro' }, h('button', { type: 'button', class: 'buy__cestino', tabindex: '-1', 'aria-label': 'Elimina «' + v.titolo + '»', onclick: () => eliminaRighe([id]) }, icon('trash-2'))),
     h('div', { class: 'buy__fronte sw-fronte' },
-      h('button', { type: 'button', class: 'grip', 'data-grip': 'riga', 'data-k': 'grip-' + k, 'aria-label': 'Sposta «' + r.testo + '». Trascina, oppure usa le frecce su e giù' }, icon('menu')),
+      h('button', { type: 'button', class: 'grip', 'data-grip': 'riga', 'data-k': 'grip-' + k, 'aria-label': 'Sposta «' + v.titolo + '». Trascina, oppure usa le frecce su e giù' }, icon('menu')),
       box,
-      h('button', { type: 'button', class: 'buy__t', 'aria-label': 'Modifica: ' + r.testo, onclick: () => openRiga(id) }, testo)));
+      h('button', { type: 'button', class: 'buy__t', 'data-k': 'riga-' + k, 'aria-label': (coll ? 'Apri la scheda: ' : 'Modifica: ') + v.titolo + (v.sotto ? '. ' + v.sotto : ''), onclick: () => (coll ? openRigaAlimento(id) : openRiga(id)) }, testo)));
   /* subito dopo uno scorrimento laterale, il tocco non apre la riga e non cambia la spunta */
   riga.addEventListener('click', (e) => { if (riga.dataset.scorso && !e.target.closest('.buy__cestino')) { e.preventDefault(); e.stopPropagation(); } }, true);
   return riga;
@@ -1407,9 +1414,9 @@ function viewSpesa() {
       h('button', { type: 'button', class: 'textbtn textbtn--danger', 'data-k': 'sel-elimina', disabled: n ? null : true, onclick: () => confermaElimina([...spesaSelezione]) }, 'Elimina' + (n ? ' (' + n + ')' : ''))));
   } else if (righe.length) {
     gesti(lista);
-    aggiungi(out, h('p', { class: 'hint', text: 'Trascina con la maniglia per riordinare, anche da una sezione all’altra. Fai scorrere una riga verso sinistra per eliminarla. Le righe spuntate scendono in fondo e si cancellano da sole due giorni dopo.' }));
+    aggiungi(out, h('p', { class: 'hint', text: 'Tocca un alimento per vedere la sua foto. Trascina con la maniglia per riordinare, anche da una sezione all’altra. Fai scorrere una riga verso sinistra per eliminarla. Le righe spuntate scendono in fondo e si cancellano da sole due giorni dopo.' }));
     if (ultimo) aggiungi(out, h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pill pill--plain', onclick: () => { rigeneraSpesa(ultimo.dal, ultimo.al); avviso('Righe dal piano rigenerate. Le tue sono rimaste, e l’ordine pure.'); render(); } }, icon('refresh-cw'), 'Rigenera dal piano')),
-      h('p', { class: 'lead', text: 'Le righe «dal piano» vengono dal piano dal ' + dayMonth(ultimo.dal) + ' al ' + dayMonth(ultimo.al) + ': totale della settimana, senza pasti liberi, alternative e pasti già mangiati. Rigenerando cambiano solo quelle; quelle che hai eliminato tornano solo con un piano nuovo.' }));
+      h('p', { class: 'lead', text: 'Le righe con i pasti sotto vengono dal piano dal ' + dayMonth(ultimo.dal) + ' al ' + dayMonth(ultimo.al) + ': totale della settimana, senza pasti liberi, alternative e pasti già mangiati. Rigenerando cambiano solo quelle; quelle che hai eliminato tornano solo con un piano nuovo.' }));
   }
   return out;
 }
@@ -1576,22 +1583,38 @@ function scorriRiga(riga, ev) {
 /* toccando altrove o scorrendo la pagina, la riga aperta si richiude */
 document.addEventListener('pointerdown', (e) => { if (rigaAperta && !rigaAperta.contains(e.target)) chiudiRigaAperta(); }, true);
 window.addEventListener('scroll', () => { if (rigaAperta) chiudiRigaAperta(); }, { passive: true });
+/* la scheda di una riga collegata: la foto grande per riconoscere il prodotto al supermercato */
+function openRigaAlimento(id) {
+  const r = db.spesa.righe[id]; if (!rigaCollegata(r)) { openRiga(id); return; }
+  const v = P.vistaRiga(r, ANAG);
+  openSheet(nomeDi(r.cibo), (body) => {
+    aggiungi(body, h('div', { class: 'spfoto' }, thumb(r.cibo, 'th--foto')),
+      h('div', { class: 'card spinfo' },
+        h('p', { class: 'spinfo__t', text: v.titolo }),
+        v.sotto ? h('p', { class: 'spinfo__s', text: v.sotto }) : null,
+        h('p', { class: 'spinfo__s', text: 'Reparto: ' + P.sezioneDi(r, ANAG) + (r.fatta ? ' · già preso' : '') })),
+      h('div', { class: 'acts' },
+        h('button', { type: 'button', class: 'pill pill--plain', 'data-k': 'riga-apri-alimento', onclick: () => openAlimento(r.cibo) }, 'Modifica l’alimento'),
+        h('button', { type: 'button', class: 'pill pill--plain', 'data-k': 'riga-modifica', onclick: () => openRiga(id) }, 'Modifica la riga')));
+  });
+}
 function openRiga(id) {
   const r = db.spesa.righe[id]; if (!isObj(r)) return;
+  const prima = P.vistaRiga(r, ANAG).titolo;
   openSheet('Riga della spesa', (body) => {
-    const input = h('input', { class: 'field', type: 'text', value: r.testo, autocomplete: 'off', 'aria-label': 'Testo della riga' });
+    const input = h('input', { class: 'field', type: 'text', value: prima, autocomplete: 'off', 'aria-label': 'Testo della riga' });
     aggiungi(body, input,
       r.dal_piano ? h('p', { class: 'hint', text: 'Se la modifichi diventa una riga tua: rigenerando dal piano non cambia più.' }) : null,
       h('div', { class: 'acts' },
         h('button', { type: 'button', class: 'pill', onclick: () => {
           const v = input.value.trim(); if (!v) return;
-          if (v !== r.testo) {
+          if (v !== prima) {
             r.testo = v;
             if (r.dal_piano) {
               /* diventa una riga tua: resta nella stessa sezione, subito dopo il posto dell'alimento */
               const sez = P.sezioneDi(r, ANAG); const l = db.spesa.posti[sez] || (db.spesa.posti[sez] = []);
               const i = l.indexOf('c:' + r.cibo); l.splice(i >= 0 ? i + 1 : l.length, 0, 'r:' + id);
-              r.dal_piano = false; r.sezione = sez; delete r.cibo;
+              r.dal_piano = false; r.sezione = sez; delete r.cibo; delete r.g; delete r.pasti;
             }
             salvaSpesa();
           }
