@@ -519,7 +519,11 @@ function controllaTestaFissa() {
   testaFissa.classList.toggle('con-extra', extra);
 }
 window.addEventListener('scroll', controllaTestaFissa, { passive: true });
-window.addEventListener('resize', controllaTestaFissa);
+window.addEventListener('resize', () => {
+  controllaTestaFissa();
+  /* girando il telefono le righe di testo cambiano larghezza: ricalcolo l'altezza */
+  document.querySelectorAll('.buy__campo').forEach((t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; });
+});
 function render() {
   const v = current();
   /* l'importazione sta dentro Settimana: nel dock resta evidenziata Settimana */
@@ -1484,8 +1488,12 @@ function testoRigaSpesa(id, coll, v, testo) {
    Invio o un tocco fuori salvano, Esc annulla, lasciata vuota torna il testo di prima */
 function campoRigaTua(id, testo) {
   const r0 = db.spesa.righe[id];
-  const input = h('input', { class: 'buy__campo' + (isObj(r0) && r0.fatta ? ' buy__campo--fatta' : ''), type: 'text', value: testo, autocomplete: 'off', autocapitalize: 'sentences', autocorrect: 'on', spellcheck: 'true', enterkeyhint: 'done', 'aria-label': 'Riga della spesa: ' + testo, 'data-k': 'riga-' + id });
+  /* un'area di testo di una riga che cresce: il testo occupa tutta la larghezza e va a capo, quando lo leggi e quando lo modifichi */
+  const input = h('textarea', { class: 'buy__campo' + (isObj(r0) && r0.fatta ? ' buy__campo--fatta' : ''), rows: '1', value: testo, autocomplete: 'off', autocapitalize: 'sentences', autocorrect: 'on', spellcheck: 'true', enterkeyhint: 'done', 'aria-label': 'Riga della spesa: ' + testo, 'data-k': 'riga-' + id });
   const inFondo = () => { try { const n = input.value.length; if (input.selectionStart !== n || input.selectionEnd !== n) input.setSelectionRange(n, n); } catch (e) { /* niente */ } };
+  const adatta = () => { if (!input.isConnected) return; input.style.height = 'auto'; input.style.height = input.scrollHeight + 'px'; };
+  input.addEventListener('input', () => { if (/\n/.test(input.value)) input.value = input.value.replace(/\s*\n+\s*/g, ' '); adatta(); });
+  dopoRender.push(adatta);
   let t0 = 0; let annulla = false;
   input.addEventListener('focus', () => { t0 = Date.now(); annulla = false; arch.occupato(true); inFondo(); setTimeout(inFondo, 0); });
   /* il tocco mette il cursore dove cade il dito, dopo il fuoco: lo riporto in fondo subito dopo il tocco che ha aperto la riga */
@@ -1498,7 +1506,7 @@ function campoRigaTua(id, testo) {
   input.addEventListener('blur', () => {
     arch.occupato(false);
     const v = input.value.trim(); const vera = db.spesa.righe[id];
-    if (annulla || !v || v === testo || !isObj(vera)) { input.value = testo; return; }
+    if (annulla || !v || v === testo || !isObj(vera)) { input.value = testo; adatta(); return; }
     /* niente ridisegno: il campo mostra già il testo nuovo, e un ridisegno toglierebbe il fuoco alla riga che stai toccando dopo */
     vera.testo = v; testo = v; salvaSpesa();
     input.setAttribute('aria-label', 'Riga della spesa: ' + v);
