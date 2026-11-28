@@ -533,6 +533,32 @@ prova('le spunte restano con gli stessi grammi, anche dalle righe salvate prima 
   assert.strictEqual(av().fatta, false);
 });
 
+console.log('Modifiche non retroattive');
+prova('cambiando i valori, i pasti mangiati e i giorni passati tengono quelli di prima', () => {
+  const an = { r: { nome: 'Riso', per_100g: { kcal: 350, proteine: 7, carboidrati: 78, grassi: 1, fibre: 1 } } };
+  const ieri = P.giornoVuoto(); ieri.pasti.pranzo.alimenti = { a: { cibo: 'r', g: 100 } };
+  const oggi = P.giornoVuoto(); oggi.pasti.pranzo.alimenti = { a: { cibo: 'r', g: 100 } }; oggi.pasti.pranzo.mangiato = true;
+  oggi.pasti.cena.alimenti = { a: { cibo: 'r', g: 100 } };
+  const domani = P.giornoVuoto(); domani.pasti.pranzo.alimenti = { a: { cibo: 'r', g: 100 }, b: { cibo: 'x', g: 50 } };
+  const giorni = { '2026-11-27': ieri, '2026-11-28': oggi, '2026-11-29': domani };
+  const date = P.bloccaValori(giorni, 'r', an.r.per_100g, '2026-11-28');
+  assert.deepStrictEqual(date, ['2026-11-27', '2026-11-28']);
+  an.r.per_100g = { kcal: 100, proteine: 2, carboidrati: 20, grassi: 0, fibre: 0 };
+  assert.strictEqual(P.totalePasto(ieri.pasti.pranzo, an).kcal, 350);
+  assert.strictEqual(P.totalePasto(oggi.pasti.pranzo, an).kcal, 350);
+  assert.strictEqual(P.totalePasto(oggi.pasti.cena, an).kcal, 100);
+  assert.strictEqual(P.totalePasto(domani.pasti.pranzo, an).kcal, 100);
+  assert.strictEqual(domani.pasti.pranzo.alimenti.b.per_100g, undefined);
+  /* una seconda modifica non tocca i valori già bloccati */
+  assert.deepStrictEqual(P.bloccaValori(giorni, 'r', an.r.per_100g, '2026-11-28'), []);
+  assert.strictEqual(ieri.pasti.pranzo.alimenti.a.per_100g.kcal, 350);
+  /* tolto «già mangiato», il pasto riprende l'anagrafica */
+  assert.strictEqual(P.sbloccaPasto(oggi.pasti.pranzo), true);
+  assert.strictEqual(P.totalePasto(oggi.pasti.pranzo, an).kcal, 100);
+  assert.strictEqual(P.valoriUguali({ kcal: 1 }, { kcal: 1, proteine: 0 }), true);
+  assert.strictEqual(P.valoriUguali({ kcal: 1 }, { kcal: 2 }), false);
+});
+
 console.log('Spesa: righe spuntate');
 prova('le righe spuntate scendono in fondo e si cancellano 48 ore dopo la spunta', () => {
   const an = anagSpesa();

@@ -140,10 +140,39 @@ const zero = () => ({ kcal: 0, proteine: 0, carboidrati: 0, grassi: 0, fibre: 0 
 function somma(a, b) { const o = Object.assign({}, a); for (const k of MACRO) o[k] = (o[k] || 0) + (+b[k] || 0); return o; }
 function perGrammi(alimento, g) { const v = valori(alimento); const o = zero(); for (const k of MACRO) o[k] = v[k] * (+g || 0) / 100; return o; }
 const vociDi = (m) => Object.entries(isObj(m) && isObj(m.alimenti) ? m.alimenti : {}).filter(([, e]) => isObj(e)).map(([id, e]) => ({ id, e })).sort((x, y) => x.id.localeCompare(y.id));
+/* le modifiche alla scheda non sono retroattive: nei pasti già mangiati e nei giorni passati la voce tiene
+   i valori per 100 g di allora (per_100g nella voce); le altre voci usano l'anagrafica */
+function alimentoVoce(e, anagrafica) {
+  if (!isObj(e)) return undefined;
+  if (isObj(e.per_100g)) return { per_100g: e.per_100g };
+  return isObj(anagrafica) ? anagrafica[e.cibo] : undefined;
+}
 function totaleVoci(alimentiPasto, anagrafica) {
   let t = zero();
-  for (const e of Object.values(alimentiPasto || {})) if (isObj(e)) t = somma(t, perGrammi(anagrafica[e.cibo], e.g));
+  for (const e of Object.values(alimentiPasto || {})) if (isObj(e)) t = somma(t, perGrammi(alimentoVoce(e, anagrafica), e.g));
   return t;
+}
+const valoriUguali = (a, b) => MACRO.every((k) => (+(isObj(a) ? a[k] : 0) || 0) === (+(isObj(b) ? b[k] : 0) || 0));
+/* prima di cambiare i valori di un alimento: blocca quelli vecchi nelle voci dei pasti mangiati e dei giorni prima di oggi.
+   giorni = {data: giornata}; restituisce le date cambiate, da salvare */
+function bloccaValori(giorni, cibo, vecchi, oggi) {
+  const cambiate = []; const v = valori({ per_100g: vecchi });
+  for (const [data, day] of Object.entries(isObj(giorni) ? giorni : {})) {
+    if (!isObj(day) || !isObj(day.pasti)) continue;
+    let ok = false;
+    for (const m of Object.values(day.pasti)) {
+      if (!isObj(m) || !(data < oggi || m.mangiato)) continue;
+      for (const { e } of vociDi(m)) if (e.cibo === cibo && !isObj(e.per_100g)) { e.per_100g = clona(v); ok = true; }
+    }
+    if (ok) cambiate.push(data);
+  }
+  return cambiate.sort();
+}
+/* un pasto di oggi o futuro che torna «da mangiare» riprende i valori dell'anagrafica */
+function sbloccaPasto(m) {
+  let ok = false;
+  for (const { e } of vociDi(m)) if (isObj(e.per_100g)) { delete e.per_100g; ok = true; }
+  return ok;
 }
 function totalePasto(m, anagrafica) {
   if (!isObj(m)) return zero();
@@ -1102,7 +1131,7 @@ function consigli(day, ctx) {
 const Piano = {
   FORMATO, VERSIONE, MACRO, NOMI_MACRO, PASTI, ID_PASTI, REPARTI, BANCO, VICINO, OBIETTIVI_INIZIALI,
   normalizza, chiaveNome, somiglianza, piuSimile, idDaNome, dataValida, spostaData, dateTra, quantita,
-  valori, zero, somma, perGrammi, vociDi, totaleVoci, totalePasto, totaleGiorno, intervalliDi, vicinoDi, valuta, lontani, descriviStato, migraObiettivi,
+  valori, zero, somma, perGrammi, vociDi, alimentoVoce, valoriUguali, bloccaValori, sbloccaPasto, totaleVoci, totalePasto, totaleGiorno, intervalliDi, vicinoDi, valuta, lontani, descriviStato, migraObiettivi,
   giornoVuoto, haContenuto, sostituisci, estrai, analizza, stato, costruisci, calcolaPreparazioni,
   repartoDi, repartiValidi, impostaReparti, repartiInUso, rinominaReparto, eliminaReparto, aggiungiReparto, migraAlimenti, righeSpesa, titoloSpesa, quandoSpesa, vistaRiga,
   unitaDi, unitaValida, quantitaDi, quantitaParti, siglaUnita, passoDi, inUnita, daUnita, cerca, leggiEtichetta, pulisciSpesa, DURATA_SPUNTA, chiaveRiga, migraSpesa, sezioneDi, vistaSpesa, ordinaSpesa, aggiornaSpesa, aggiungiRiga, togliRighe, rimettiRighe,
