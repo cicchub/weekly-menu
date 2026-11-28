@@ -909,12 +909,12 @@ function righeSpesa(giorni, anagrafica, date) {
   });
   return righe.sort((x, y) => REP.indexOf(x.reparto) - REP.indexOf(y.reparto) || x.nome.localeCompare(y.nome, 'it'));
 }
-/* il testo della riga: «2 × Petto di pollo (260 g)» con la confezione; senza, «Avocado, 140 g» o «3 uova».
+/* il testo della riga: «2 × Petto di pollo (Naturama), 260 g» con la confezione; senza, «Avocado, 140 g» o «3 uova».
    A pezzi si compra un numero intero di pezzi, arrotondato per eccesso */
 function titoloSpesa(a, cibo, g) {
   a = isObj(a) ? a : {}; const nome = a.nome || cibo; const u = unitaDi(a); g = +g || 0;
   const conf = +a.confezione_g || 0;
-  if (conf) return Math.ceil(g / conf - 1e-9) + ' × ' + nome + ' (' + quantitaDi(a, conf) + ')';
+  if (conf) return Math.ceil(g / conf - 1e-9) + ' × ' + nome + ', ' + quantitaDi(a, conf);
   if (u.tipo === 'pezzo') {
     const x = g / u.peso; const r = pezziTondi(x); const n = Math.max(1, Math.ceil(r || x));
     const q = nomePezzi(u, n); const nn = normalizza(nome);

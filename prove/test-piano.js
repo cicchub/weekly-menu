@@ -57,7 +57,7 @@ prova('lista della spesa dell’esempio: confezioni e reparti nell’ordine del 
   const ordine = r.map((x) => P.REPARTI.indexOf(x.reparto)); assert.deepStrictEqual(ordine, ordine.slice().sort((a, b) => a - b));
   const somma = (id) => Object.values(C.giorni).reduce((s, d) => s + Object.values(d.pasti).reduce((t, m) => t + (m.libero ? 0 : Object.values(m.alimenti).filter((e) => e.cibo === id).reduce((u, e) => u + e.g, 0)), 0), 0);
   const gp = somma('petto-di-pollo'); const n = Math.ceil(gp / 400);
-  assert.strictEqual(r.find((x) => x.cibo === 'petto-di-pollo').testo, n + ' × Petto di pollo (400 g)');
+  assert.strictEqual(r.find((x) => x.cibo === 'petto-di-pollo').testo, n + ' × Petto di pollo, 400 g');
   assert.strictEqual(r.find((x) => x.cibo === 'zucchine').testo, 'Zucchine, ' + P.quantita(somma('zucchine')));
 });
 prova('preparazioni: totali e schiscette calcolati dai pasti', () => {
@@ -195,7 +195,7 @@ const giornataSpesa = () => {
 };
 prova('senza pasti liberi, alternative e pasti già mangiati; confezioni arrotondate per eccesso', () => {
   const r = P.righeSpesa([giornataSpesa()], anag());
-  assert.deepStrictEqual(r.map((x) => x.testo), ['Yogurt greco 0%, 250 g', '2 × Riso basmati (1 kg)', 'sconosciuto, 30 g']);
+  assert.deepStrictEqual(r.map((x) => x.testo), ['Yogurt greco 0%, 250 g', '2 × Riso basmati, 1 kg', 'sconosciuto, 30 g']);
   assert.deepStrictEqual(r.map((x) => x.reparto), [P.BANCO, 'Altro', 'Altro']);
 });
 prova('rigenerare sostituisce solo le righe «dal piano» e conserva le spunte uguali', () => {
@@ -433,7 +433,7 @@ prova('unità nell’importazione: facoltativa, controllata, e nella spesa', () 
   assert.deepStrictEqual(A.nuovi.map((n) => n.unita), [{ singolare: 'uovo', plurale: 'uova', peso_g: 55 }, 'ml', undefined]);
   assert.strictEqual(A.avvisi.filter((x) => /unita/.test(x)).length, 1);
   const r = P.righeSpesa([{ pasti: { colazione: { alimenti: { a: { cibo: 'u', g: 330 }, b: { cibo: 'u', g: 330 } } } } }], { u: uova });
-  assert.strictEqual(r[0].testo, '2 × Uova (6 uova)');
+  assert.strictEqual(r[0].testo, '2 × Uova, 6 uova');
 });
 
 console.log('Ricerca tollerante');
@@ -494,11 +494,11 @@ const settimanaSpesa = () => {
 const DATE_S = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03'];
 prova('confezioni in testa, peso tra parentesi; senza confezione nome e quantità; pezzi interi per eccesso', () => {
   const r = P.righeSpesa(settimanaSpesa(), ANS, DATE_S); const t = (c) => r.find((x) => x.cibo === c).testo;
-  assert.strictEqual(t('p'), '3 × Petto di pollo Naturama (260 g)');
+  assert.strictEqual(t('p'), '3 × Petto di pollo Naturama, 260 g');
   assert.strictEqual(t('a'), 'Avocado, 140 g');
   assert.strictEqual(t('u'), '3 uova');
   assert.strictEqual(t('ub'), 'Uova bio Coop, 2 uova');
-  assert.strictEqual(t('uc'), '2 × Uova (6 uova)');
+  assert.strictEqual(t('uc'), '2 × Uova, 6 uova');
 });
 prova('i pasti in ordine di giorno e di ora, senza quelli già mangiati; oltre tre «e altri N»', () => {
   const r = P.righeSpesa(settimanaSpesa(), ANS, DATE_S); const pollo = r.find((x) => x.cibo === 'p');
@@ -511,11 +511,11 @@ prova('i pasti in ordine di giorno e di ora, senza quelli già mangiati; oltre t
 prova('la riga come si legge: «Serve…» con la confezione, «Per…» senza; scritta con l’anagrafica di adesso', () => {
   const s = P.aggiornaSpesa({ schema: 4, righe: {} }, P.righeSpesa(settimanaSpesa(), ANS, DATE_S), '2026-11-30', true);
   const riga = (c) => Object.values(s.righe).find((x) => x.cibo === c);
-  assert.deepStrictEqual(P.vistaRiga(riga('p'), ANS), { titolo: '3 × Petto di pollo Naturama (260 g)', sotto: 'Serve 640 g: lun pranzo, lun cena e altri 2' });
-  assert.deepStrictEqual(P.vistaRiga(riga('uc'), ANS), { titolo: '2 × Uova (6 uova)', sotto: 'Servono 8 uova: lun pranzo' });
+  assert.deepStrictEqual(P.vistaRiga(riga('p'), ANS), { titolo: '3 × Petto di pollo Naturama, 260 g', sotto: 'Serve 640 g: lun pranzo, lun cena e altri 2' });
+  assert.deepStrictEqual(P.vistaRiga(riga('uc'), ANS), { titolo: '2 × Uova, 6 uova', sotto: 'Servono 8 uova: lun pranzo' });
   assert.deepStrictEqual(P.vistaRiga(riga('a'), ANS), { titolo: 'Avocado, 140 g', sotto: 'Per mar pranzo' });
   const an2 = P.clona ? P.clona(ANS) : JSON.parse(JSON.stringify(ANS)); an2.p.confezione_g = 400;
-  assert.strictEqual(P.vistaRiga(riga('p'), an2).titolo, '2 × Petto di pollo Naturama (400 g)');
+  assert.strictEqual(P.vistaRiga(riga('p'), an2).titolo, '2 × Petto di pollo Naturama, 400 g');
   /* alimento tolto dall'anagrafica, riga scritta a mano, riga salvata prima dei grammi: il loro testo */
   assert.deepStrictEqual(P.vistaRiga(riga('p'), {}), { titolo: riga('p').testo, sotto: '' });
   assert.deepStrictEqual(P.vistaRiga({ testo: 'Detersivo', dal_piano: false }, ANS), { titolo: 'Detersivo', sotto: '' });
