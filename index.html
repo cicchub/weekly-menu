@@ -267,6 +267,8 @@ main{max-width:600px;margin:0 auto;padding:4px 16px calc(120px + env(safe-area-i
 .sez__t{font-size:15px;font-weight:600;color:var(--text2)}
 .spesa--sel .sez__head{padding-left:4px}
 .sez__righe{min-height:12px;padding:0}
+/* un reparto vuoto: solo il nome; la scheda compare quando ci arriva una riga */
+.sez__righe:empty{min-height:0;background:none;box-shadow:none}
 .sez__vuota-t{display:flex;align-items:center;min-height:44px;padding:0 16px;color:var(--text2);font-size:15px}
 .compatta .sez__righe{display:none}
 .compatta .sez{margin-top:8px}

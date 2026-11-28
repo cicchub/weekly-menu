@@ -1550,9 +1550,8 @@ function viewSpesa() {
     aggiungi(out, h('div', { class: 'addrow' }, input, h('button', { type: 'button', class: 'pill pill--tint', onclick: nuova }, 'Aggiungi')));
   }
   const lista = h('div', { class: 'spesa' + (spesaSelezione ? ' spesa--sel' : '') });
-  /* solo i reparti con righe; l'ordine dei reparti si cambia in Alimenti → Reparti */
+  /* tutti i reparti, nell'ordine di Alimenti → Reparti; uno vuoto mostra solo il nome, ma accetta le righe trascinate */
   for (const v of vista) {
-    if (!v.righe.length) continue;
     aggiungi(lista, h('section', { class: 'sez', 'data-sez': v.sezione },
       h('div', { class: 'sez__head' }, h('h3', { class: 'sez__t', text: v.sezione })),
       h('div', { class: 'card sez__righe' }, v.righe.map(([id, r, k]) => rigaSpesa(id, r, k)))));
@@ -1566,7 +1565,7 @@ function viewSpesa() {
       h('button', { type: 'button', class: 'textbtn textbtn--danger', 'data-k': 'sel-elimina', disabled: n ? null : true, onclick: () => confermaElimina([...spesaSelezione]) }, 'Elimina' + (n ? ' (' + n + ')' : ''))));
   } else if (righe.length) {
     gesti(lista);
-    aggiungi(out, h('p', { class: 'hint', text: 'Tocca un alimento per aprirlo, una riga tua per cambiarne il testo; tieni premuto un alimento per cambiare il testo della riga. Trascina una riga con la maniglia per spostarla, anche in un altro reparto; l’ordine dei reparti si cambia in Alimenti → Reparti. Fai scorrere una riga verso sinistra per eliminarla. Le righe spuntate scendono in fondo e si cancellano da sole due giorni dopo.' }));
+    aggiungi(out, h('p', { class: 'hint', text: 'Tocca un alimento per aprirlo, una riga tua per cambiarne il testo; tieni premuto un alimento per cambiare il testo della riga. Trascina una riga con la maniglia per spostarla, anche in un altro reparto, pure se è vuoto; l’ordine dei reparti si cambia in Alimenti → Reparti. Fai scorrere una riga verso sinistra per eliminarla. Le righe spuntate scendono in fondo e si cancellano da sole due giorni dopo.' }));
     if (ultimo) aggiungi(out, h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pill pill--plain', onclick: () => { rigeneraSpesa(ultimo.dal, ultimo.al); avviso('Righe dal piano rigenerate. Le tue sono rimaste, e l’ordine pure.'); render(); } }, icon('refresh-cw'), 'Rigenera dal piano')),
       h('p', { class: 'lead', text: 'Le righe con i pasti sotto vengono dal piano dal ' + dayMonth(ultimo.dal) + ' al ' + dayMonth(ultimo.al) + ': totale della settimana, senza pasti liberi, alternative e pasti già mangiati. Rigenerando cambiano solo quelle; quelle che hai eliminato tornano solo con un piano nuovo.' }));
   }
@@ -1675,8 +1674,9 @@ function trascina(lista, g, ev) {
       prima = altre.find((x) => { const b = x.getBoundingClientRect(); return y < b.top + b.height / 2; }) || null; padre = lista;
     } else {
       const sezioni = [...lista.querySelectorAll('.sez')];
+      /* il reparto sotto il dito, o il più vicino: un reparto vuoto è alto solo quanto il suo nome */
       let dest = sezioni.find((x) => { const b = x.getBoundingClientRect(); return y >= b.top && y <= b.bottom; });
-      if (!dest) dest = y < sezioni[0].getBoundingClientRect().top ? sezioni[0] : sezioni[sezioni.length - 1];
+      if (!dest) dest = sezioni.reduce((m, x) => { const b = x.getBoundingClientRect(); const d = y < b.top ? b.top - y : y - b.bottom; return d < m.d ? { x, d } : m; }, { x: sezioni[0], d: Infinity }).x;
       padre = dest.querySelector('.sez__righe');
       const righe = [...padre.querySelectorAll('.buy')].filter((x) => x !== el);
       prima = righe.find((x) => { const b = x.getBoundingClientRect(); return y < b.top + b.height / 2; }) || padre.querySelector('.sez__vuota-t');
