@@ -9,14 +9,17 @@ nella sezione **Importa**. Questo documento descrive il testo da incollare: Clau
 
 Leggi due file del repository privato dei dati, `weekly-menu-dati`:
 
-- **`alimenti.json`**: l'anagrafica. Per ogni alimento:
-  - `nome`;
-  - i valori `per_100g`, cioè kcal e grammi di proteine, carboidrati, grassi e fibre;
-  - `porzione_g`;
-  - `confezione_g`, il peso di una confezione;
-  - `reparto`;
-  - `codice_a_barre`;
-  - `foto`.
+- **`alimenti.json`**: l'anagrafica.
+  - `reparti`: l'elenco dei reparti del supermercato, nell'ordine della lista della spesa. L'utente lo cambia nell'app.
+  - Per ogni alimento:
+    - `nome`;
+    - i valori `per_100g`, cioè kcal e grammi di proteine, carboidrati, grassi e fibre (per i liquidi in ml, sono per 100 ml);
+    - `porzione_g`, la quantità che si mette di solito in un pasto;
+    - `confezione_g`, il peso di una confezione;
+    - `reparto`, uno di `reparti`;
+    - `unita`, se c'è: `"ml"` per i liquidi, oppure un oggetto per gli alimenti a pezzi (vedi la regola 9);
+    - `codice_a_barre`;
+    - `foto`.
 - **`obiettivi.json`**: per ogni tipo di giornata (`riposo`, `palestra`, `apnea`), calorie e grammi di proteine, carboidrati,
   grassi e fibre come **intervallo**, con `min` e `max`. Per esempio `"proteine": {"min": 135, "max": 150}`.
 
@@ -57,12 +60,16 @@ Per un alimento che non c'è, ricava i valori per 100 g dalla foto della tabella
    - `confezione_g`, il peso netto di una confezione, che serve a contare le confezioni da comprare;
    - `codice_a_barre`;
    - `reparto`;
-   - `foto`.
+   - `foto`;
+   - `unita`, facoltativa: `"ml"` per i liquidi, oppure, per gli alimenti che si contano a pezzi,
+     `{"singolare": "uovo", "plurale": "uova", "peso_g": 55}` con il peso di un pezzo. Senza `unita` l'alimento è in grammi.
+     L'app mostra le quantità in quell'unità («2 uova»), ma **nei pasti le quantità restano sempre in `grammi`**:
+     per due uova da 55 g scrivi `"grammi": 110`. Per un alimento in ml, `grammi` vale come millilitri.
    
    Un alimento già in anagrafica non va rimesso tra i nuovi.
-10. **Il reparto** è una delle sezioni della lista della spesa, scritta esattamente così: «Frutta e verdura», «Pesce»,
-    «Salumi, formaggi, latticini e uova», «Carne», «Altro». Tutto quello che non rientra nelle prime quattro (pane,
-    pasta, riso, scatolame, surgelati, bevande, condimenti) va in «Altro».
+10. **Il reparto** è uno dei nomi in `reparti` di `alimenti.json`, scritto esattamente così. Se nessuno va bene, usa «Altro»,
+    che c'è sempre. Un reparto che non c'è finisce in «Altro». Se `reparti` non c'è ancora, i reparti sono «Frutta e verdura»,
+    «Pesce», «Salumi, formaggi, latticini e uova», «Carne» e «Altro».
 11. **La foto** è il link diretto a un'immagine (`https://…`): aprendolo deve comparire l'immagine, non una pagina.
     - **Prodotti con codice a barre**: usa l'immagine del prodotto di Open Food Facts, il campo `image_front_small_url` di
       `https://world.openfoodfacts.org/api/v2/product/<codice>.json`. È un link `https://images.openfoodfacts.org/…`.
@@ -85,7 +92,7 @@ Per un alimento che non c'è, ricava i valori per 100 g dalla foto della tabella
   
   Se un nome è solo simile a uno dell'anagrafica, chiede se è lo stesso alimento. Un alimento sconosciuto e senza valori è un errore.
 - **Non crea doppioni.** Un alimento «nuovo» già presente in anagrafica completa solo quello che manca (foto, codice a barre,
-  confezione, reparto). I valori restano quelli dell'anagrafica.
+  confezione, reparto, unità). I valori restano quelli dell'anagrafica.
 - **Mostra un riepilogo** e salva solo dopo la conferma:
   - alimenti nuovi;
   - alimenti riconosciuti;
@@ -494,7 +501,8 @@ I codici a barre dell'esempio sono finti: iniziano con 2, la serie dei codici a 
       "per_100g": {"kcal": 128, "proteine": 12.4, "carboidrati": 0.7, "grassi": 8.7, "fibre": 0},
       "porzione_g": 60,
       "confezione_g": 360,
-      "reparto": "Salumi, formaggi, latticini e uova"
+      "reparto": "Salumi, formaggi, latticini e uova",
+      "unita": {"singolare": "uovo", "plurale": "uova", "peso_g": 60}
     },
     {
       "nome": "Pane integrale",

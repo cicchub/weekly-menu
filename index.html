@@ -15,19 +15,20 @@
 <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <style>
-/* Stile iOS: font di sistema, sfondo grigio, schede bianche, un solo accento (l'arancione dell'Orologio) */
+/* Stile iOS: font di sistema, sfondo grigio, schede bianche, un solo accento blu come nelle app di sistema */
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none !important}
 :root{
   padding-top:env(safe-area-inset-top,0px);
   color-scheme:light;
   --bg:#F2F2F7; --card:#FFFFFF; --text:#000000; --text2:#6C6C70; --line:#C6C6C8;
-  --accent:#C93400; --accent-fill:#FF9500; --tint:#FFF1E0; --tint-ink:#C93400; --pri:#C93400; --pri-ink:#FFFFFF;
+  --accent:#0062D1; --accent-fill:#0062D1; --tint:#E8F0FC; --tint-ink:#0062D1; --pri:#0062D1; --pri-ink:#FFFFFF;
   --fill:rgba(116,116,128,.08); --fill2:rgba(116,116,128,.18); --track:#E5E5EA;
   --danger:#FF3B30; --danger-ink:#D70015; --danger-on:#FFFFFF;
-  --m-kcal:#C93400; --m-p:#D30F45; --m-c:#0040DD; --m-g:#B25000; --m-f:#1F7A36;
+  --m-kcal:#0062D1; --m-p:#D30F45; --m-c:#C93400; --m-g:#8944AB; --m-f:#1F7A36;
   --glass:rgba(249,249,249,.94); --glass-line:rgba(60,60,67,.18); --shadow:0 8px 28px rgba(0,0,0,.12);
-  --r0:#1C1C1E; --r1:#3A3A3C; --r2:#48484A; --r3:#636366; --r4:#7C7C80; --r5:#8E8E93; --r6:#AEAEB2; --r7:#C7C7CC; --r8:#D1D1D6; --r9:#E5E5EA;
+  --vetro:rgba(252,252,253,.9); --vetro-bordo:rgba(60,60,67,.14); --vetro-luce:rgba(255,255,255,.95); --vetro-ombra:rgba(0,0,0,.05); --vetro-riflesso:rgba(255,255,255,.5);
+  --pillola:rgba(0,98,209,.1); --pillola-bordo:rgba(0,98,209,.2); --dock-testo:#545458;
   --blur:blur(20px) saturate(180%);
   --font:-apple-system,system-ui,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
 }
@@ -35,21 +36,25 @@
   :root:not([data-theme="light"]){
     color-scheme:dark;
     --bg:#000000; --card:#1C1C1E; --text:#FFFFFF; --text2:#AEAEB2; --line:#38383A;
-    --accent:#FF9F0A; --accent-fill:#FF9F0A; --tint:#49361A; --tint-ink:#FF9F0A; --pri:#FF9F0A; --pri-ink:#000000;
+    --accent:#0A84FF; --accent-fill:#0A84FF; --tint:#071A2E; --tint-ink:#0A84FF; --pri:#0066CC; --pri-ink:#FFFFFF;
     --fill:rgba(118,118,128,.18); --fill2:rgba(118,118,128,.32); --track:#2C2C2E;
-    --danger:#FF453A; --danger-ink:#FF6961; --danger-on:#000000; --m-kcal:#FF9F0A; --m-p:#FF375F; --m-c:#0A84FF; --m-g:#FFD60A; --m-f:#30D158;
+    --danger:#FF453A; --danger-ink:#FF6961; --danger-on:#000000;
+    --m-kcal:#0A84FF; --m-p:#FF375F; --m-c:#FF9F0A; --m-g:#BF5AF2; --m-f:#30D158;
     --glass:rgba(28,28,30,.94); --glass-line:rgba(84,84,88,.6); --shadow:0 8px 28px rgba(0,0,0,.6);
-    --r0:#FFFFFF; --r1:#E5E5EA; --r2:#D1D1D6; --r3:#AEAEB2; --r4:#8E8E93; --r5:#7C7C80; --r6:#636366; --r7:#48484A; --r8:#3A3A3C; --r9:#2C2C2E;
+    --vetro:rgba(28,28,30,.88); --vetro-bordo:rgba(255,255,255,.14); --vetro-luce:rgba(255,255,255,.16); --vetro-ombra:rgba(0,0,0,.4); --vetro-riflesso:rgba(255,255,255,.07);
+    --pillola:rgba(255,255,255,.14); --pillola-bordo:rgba(255,255,255,.2); --dock-testo:#AEAEB2;
   }
 }
 :root[data-theme="dark"]{
   color-scheme:dark;
-    --bg:#000000; --card:#1C1C1E; --text:#FFFFFF; --text2:#AEAEB2; --line:#38383A;
-  --accent:#FF9F0A; --accent-fill:#FF9F0A; --tint:#49361A; --tint-ink:#FF9F0A; --pri:#FF9F0A; --pri-ink:#000000;
+  --bg:#000000; --card:#1C1C1E; --text:#FFFFFF; --text2:#AEAEB2; --line:#38383A;
+  --accent:#0A84FF; --accent-fill:#0A84FF; --tint:#071A2E; --tint-ink:#0A84FF; --pri:#0066CC; --pri-ink:#FFFFFF;
   --fill:rgba(118,118,128,.18); --fill2:rgba(118,118,128,.32); --track:#2C2C2E;
-  --danger:#FF453A; --danger-ink:#FF6961; --danger-on:#000000; --m-kcal:#FF9F0A; --m-p:#FF375F; --m-c:#0A84FF; --m-g:#FFD60A; --m-f:#30D158;
+  --danger:#FF453A; --danger-ink:#FF6961; --danger-on:#000000;
+  --m-kcal:#0A84FF; --m-p:#FF375F; --m-c:#FF9F0A; --m-g:#BF5AF2; --m-f:#30D158;
   --glass:rgba(28,28,30,.94); --glass-line:rgba(84,84,88,.6); --shadow:0 8px 28px rgba(0,0,0,.6);
-  --r0:#FFFFFF; --r1:#E5E5EA; --r2:#D1D1D6; --r3:#AEAEB2; --r4:#8E8E93; --r5:#7C7C80; --r6:#636366; --r7:#48484A; --r8:#3A3A3C; --r9:#2C2C2E;
+  --vetro:rgba(28,28,30,.88); --vetro-bordo:rgba(255,255,255,.14); --vetro-luce:rgba(255,255,255,.16); --vetro-ombra:rgba(0,0,0,.4); --vetro-riflesso:rgba(255,255,255,.07);
+  --pillola:rgba(255,255,255,.14); --pillola-bordo:rgba(255,255,255,.2); --dock-testo:#AEAEB2;
 }
 
 html{scroll-padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%}
@@ -83,11 +88,11 @@ main{max-width:600px;margin:0 auto;padding:4px 16px calc(120px + env(safe-area-i
 .st--lontano{color:var(--accent)}
 .esito{display:flex;align-items:flex-start;gap:6px}
 .esito .i{width:18px;height:18px;margin-top:1px}
-.esito--errore{color:var(--accent);font-weight:600}
+.esito--errore{color:var(--danger-ink);font-weight:600}
 
 /* miniature degli alimenti */
 .th{display:block;flex:none;width:40px;height:40px;border-radius:10px;object-fit:cover;background:var(--card);box-shadow:inset 0 0 0 .5px var(--line)}
-.th--ini{display:grid;place-items:center;background:var(--fill);box-shadow:none;color:var(--text2);font-size:17px;font-weight:600}
+.th--ini{display:grid;place-items:center;background:var(--fill);box-shadow:none;color:var(--dock-testo);font-size:17px;font-weight:600}
 .th--ico{display:grid;place-items:center;background:var(--fill);box-shadow:none;color:var(--text2)}
 .th--ico .i{width:22px;height:22px}
 .th--l{width:48px;height:48px;border-radius:12px}
@@ -303,7 +308,7 @@ body.in-selezione .dock{display:none}
 /* spaccati */
 .bo-list{padding:4px 6px}
 .bo{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:6px 10px;width:100%;padding:10px 10px;border:0;border-radius:10px;background:none;text-align:left;font-size:17px}
-.bo[aria-pressed="true"]{background:var(--fill)}
+.bo[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--accent)}
 .bo__v{font-weight:600;white-space:nowrap}
 .bo__v small{color:var(--text2);font-size:14px;font-weight:400}
 .stack{grid-column:1 / -1;position:relative;display:flex;height:12px;border-radius:6px;background:var(--track);overflow:hidden}
@@ -320,12 +325,18 @@ body.in-selezione .dock{display:none}
 .br__bar{grid-column:3 / -1;height:6px;border-radius:3px;background:var(--track);overflow:hidden}
 .br__bar i{display:block;height:100%;border-radius:3px}
 
-/* dock a vetro, con un fondo quasi pieno; sempre alla stessa altezza, sopra il margine di sicurezza */
-.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;padding:0 12px calc(8px + env(safe-area-inset-bottom,0px));pointer-events:none}
-.dock__in{pointer-events:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:2px;width:100%;max-width:420px;padding:5px;border-radius:30px;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:.5px solid var(--glass-line);box-shadow:var(--shadow)}
-.dock a{display:grid;justify-items:center;align-content:center;gap:2px;min-height:56px;padding:6px 2px;border-radius:24px;color:var(--text2);font-size:14px;font-weight:500;text-decoration:none}
+/* dock in stile Liquid Glass, approssimato: vetro traslucido e sfocato, bordo luminoso sottile, una pillola sulla voce aperta.
+   Il vetro resta abbastanza coprente perché le scritte abbiano sempre un contrasto di almeno 4,5:1 */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;padding:0 14px calc(10px + env(safe-area-inset-bottom,0px));pointer-events:none}
+.dock__in{position:relative;pointer-events:auto;display:grid;grid-template-columns:repeat(4,1fr);width:100%;max-width:420px;padding:6px;border-radius:34px;background:var(--vetro);-webkit-backdrop-filter:blur(22px) saturate(190%);backdrop-filter:blur(22px) saturate(190%);border:1px solid var(--vetro-bordo);box-shadow:inset 0 1px 0 var(--vetro-luce),inset 0 -1px 0 var(--vetro-ombra),0 12px 32px rgba(0,0,0,.16),0 2px 6px rgba(0,0,0,.06);touch-action:none}
+.dock__in::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,var(--vetro-riflesso),transparent 55%);pointer-events:none}
+.dock__pill{position:absolute;top:6px;bottom:6px;left:6px;width:calc((100% - 12px) / 4);border-radius:28px;background:var(--pillola);box-shadow:inset 0 0 0 .5px var(--pillola-bordo),inset 0 1px 0 var(--vetro-luce),0 2px 10px rgba(0,0,0,.08);transition:transform .5s cubic-bezier(.32,1.35,.5,1),scale .2s ease;will-change:transform}
+.dock__pill--presa{scale:1.08}
+.dock a{position:relative;z-index:1;display:grid;justify-items:center;align-content:center;gap:2px;min-height:56px;padding:6px 2px;border-radius:28px;color:var(--dock-testo);font-size:14px;font-weight:500;text-decoration:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .dock a .i{width:24px;height:24px}
-.dock a[aria-current="page"]{background:var(--tint);color:var(--tint-ink);font-weight:600}
+.dock a[aria-current="page"]{color:var(--text);font-weight:600}
+.dock a[aria-current="page"] .i,.dock a.dock__sotto .i{color:var(--accent)}
+@media (prefers-reduced-transparency:reduce){.dock__in{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}.dock__in::before{display:none}}
 
 /* pannello dal basso, con la maniglia */
 dialog.sheet{position:fixed;inset:auto 0 0 0;width:100%;max-width:600px;max-height:92%;margin:0 auto;padding:0;border:0;border-radius:14px 14px 0 0;background:var(--bg);color:var(--text);overflow:auto;overscroll-behavior:contain}
@@ -342,7 +353,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .field::placeholder{color:var(--text2);opacity:1}
 .field:disabled{opacity:.6}
 .field--num{width:96px;height:44px;padding:0 10px;text-align:right}
-.field[aria-invalid="true"]{box-shadow:inset 0 0 0 2px var(--accent)}
+.field[aria-invalid="true"]{box-shadow:inset 0 0 0 2px var(--danger-ink)}
 select.field{padding-right:12px}
 /* 17 px anche qui: sotto i 16 px l'iPhone fa lo zoom quando tocchi il campo */
 .area{height:auto;min-height:180px;padding:12px 14px;font:17px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical}
@@ -409,7 +420,7 @@ input[type="range"]{width:100%;margin:16px 0 4px;accent-color:var(--accent-fill)
 .elenco{margin:6px 0 0;padding-left:20px;list-style:disc;font-size:16px}
 .elenco li{margin-top:6px}
 .info--err{background:var(--tint)}
-.info--err .info__t{color:var(--tint-ink)}
+.info--err .info__t{color:var(--danger-ink)}
 .dom{padding:12px 0;border-top:.5px solid var(--line)}
 .card > .dom:first-child{border-top:0}
 .dom__t{display:grid;grid-template-columns:40px minmax(0,1fr);align-items:center;gap:12px;font-weight:400}
@@ -426,12 +437,13 @@ input[type="range"]{width:100%;margin:16px 0 4px;accent-color:var(--accent-fill)
 
 /* stato del salvataggio, impostazioni, conflitti */
 .round.sync{color:var(--text2)}
-.sync .i{width:20px;height:20px}
+.sync .i{width:22px;height:22px}
 .round.sync--rosso{color:var(--danger-ink)}
-.sync--gira .i{animation:gira 1.2s linear infinite}
-@keyframes gira{to{transform:rotate(360deg)}}
+.sync--pulsa .i{animation:pulsa 1.4s ease-in-out infinite}
+@keyframes pulsa{50%{opacity:.35}}
 .info__t--rosso .i{color:var(--danger-ink)}
-.oggi{min-height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--tint);color:var(--tint-ink);font-size:15px;font-weight:600}
+.oggi{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--tint);color:var(--tint-ink);font-size:15px;font-weight:600}
+.oggi .i{width:18px;height:18px}
 .round{display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:var(--card);color:var(--accent)}
 .round .i{width:20px;height:20px}
 .wnav .round{width:44px;height:44px}
@@ -453,6 +465,69 @@ details.aiuto ol{margin:8px 0 0;padding-left:20px;color:var(--text2);font-size:1
 details.aiuto li{margin-top:6px}
 .avviso{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));z-index:30;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:12px 18px;border-radius:14px;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:var(--text);font-size:16px;font-weight:600;box-shadow:var(--shadow);border:.5px solid var(--glass-line)}
 
+/* righe che si fanno scorrere verso sinistra per eliminare: pasti, alimenti, reparti */
+.sw{position:relative;overflow:hidden}
+.sw__dietro{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding-right:12px;background:var(--card)}
+.sw-fronte{position:relative;z-index:1;background:var(--card);touch-action:pan-y}
+.sw.in-fondo .buy__cestino{transform:scale(1.18)}
+/* quantità da scrivere con un tocco */
+.qty__scrivi{display:flex;align-items:center;gap:4px;padding:0 4px}
+.qty__in{width:64px;height:36px;padding:0 4px;border:0;border-radius:8px;background:var(--card);color:var(--text);font:600 17px/1 var(--font);text-align:center;box-shadow:inset 0 0 0 2px var(--accent);-webkit-appearance:none;appearance:none}
+.qty__in:focus{outline:none}
+.qty__u{color:var(--text2);font-size:14px;white-space:nowrap}
+.amount__n{display:flex;align-items:baseline;justify-content:center;gap:6px;min-width:0}
+.amount__in{width:100%;max-width:150px;height:60px;padding:0 6px;border:0;border-radius:12px;background:var(--card);color:var(--text);font:700 40px/1 var(--font);text-align:center;box-shadow:inset 0 0 0 .5px var(--line);-webkit-appearance:none;appearance:none}
+.amount__in:focus{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}
+.amount__u{color:var(--text2);font-size:20px}
+.amount__nota{margin-top:6px;text-align:center;color:var(--text2);font-size:15px}
+.amount__nota:empty{display:none}
+/* il pasto: controllo a segmenti e un valore per alimento */
+.seg--macro button{display:flex;align-items:center;justify-content:center;gap:5px;padding:0 2px;font-size:14px}
+.seg__dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--mc)}
+.seg--0{margin-top:0}
+.pr{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:60px;padding:6px 0;border:0;border-top:.5px solid var(--line);background:none;color:var(--text);font-size:17px;text-align:left}
+.card > .pr:first-child{border-top:0}
+.pr__n{min-width:0}
+.pr__n b{display:block;font-weight:400;overflow-wrap:anywhere}
+.pr__n small{display:block;color:var(--text2);font-size:15px}
+.pr__v{color:var(--mc);font-weight:600;white-space:nowrap}
+.pr--tot{grid-template-columns:minmax(0,1fr) auto;min-height:52px}
+.pr--tot .pr__n b{font-weight:600}
+/* aggiungi: un + rotondo per ogni risultato */
+.pick--add{grid-template-columns:40px minmax(0,1fr) 44px}
+.piu{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:var(--tint-ink)}
+.piu::before{content:"";grid-area:1/1;width:32px;height:32px;border-radius:50%;background:var(--tint);transition:background .2s}
+.piu .i{grid-area:1/1;width:18px;height:18px}
+.piu--fatto{color:var(--pri-ink)}
+.piu--fatto::before{background:var(--pri)}
+.empty--0{border-top:0}
+.indietro{display:inline-flex;align-items:center;gap:2px;min-height:44px;margin-top:6px;padding:0;border:0;background:none;color:var(--accent);font-size:17px}
+.indietro .i{width:22px;height:22px}
+/* reparti */
+.reparti{padding:0;overflow:hidden}
+.reparti > .sw + .sw,.reparti > .segnaposto + .sw{border-top:.5px solid var(--line)}
+.rep{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;min-height:58px;padding-right:12px}
+.rep__t{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-height:56px;padding:0;border:0;background:none;color:var(--text);font-size:17px;text-align:left}
+.rep__t b{display:block;font-weight:400;overflow-wrap:anywhere}
+.rep__t small{display:block;color:var(--text2);font-size:14px}
+.rep__t .i{width:18px;height:18px;color:var(--text2)}
+.reparti .sw.in-volo{background:var(--card)}
+/* scheda dell'alimento: etichetta, unità, valori da controllare */
+.ocr{margin-top:12px}
+.stima__k{display:grid;gap:2px;justify-items:start}
+.incerto{display:inline-flex;align-items:center;gap:4px;color:var(--accent);font-size:14px;font-weight:600}
+.incerto .i{width:14px;height:14px}
+.stima__r--incerto .field--num{box-shadow:inset 0 0 0 2px var(--accent)}
+.stima--dopo{margin-top:12px}
+.pezzo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.pezzo__c{display:grid;gap:4px;color:var(--text2);font-size:15px}
+.pezzo__peso{grid-column:1 / -1}
+.area--s{min-height:120px;font-size:17px}
+.diag{padding:4px 16px}
+.diag__r{padding:8px 0;border-top:.5px solid var(--line);color:var(--text2);font-size:14px}
+.diag__r:first-child{border-top:0}
+.diag__r b{color:var(--text);font-weight:600}
+
 @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important;scroll-behavior:auto !important}}
 </style>
 </head>
@@ -464,9 +539,10 @@ details.aiuto li{margin-top:6px}
 
 <nav class="dock" aria-label="Sezioni">
   <div class="dock__in">
+    <span class="dock__pill" aria-hidden="true" hidden></span>
     <a href="#oggi" data-tab="oggi" data-icona="gauge">Giornata</a>
-    <a href="#importa" data-tab="importa" data-icona="download">Importa</a>
     <a href="#settimana" data-tab="settimana" data-icona="calendar-days">Settimana</a>
+    <a href="#spesa" data-tab="spesa" data-icona="shopping-cart">Spesa</a>
     <a href="#alimenti" data-tab="alimenti" data-icona="carrot">Alimenti</a>
   </div>
 </nav>

@@ -261,7 +261,7 @@ prova('i reparti di prima diventano le 5 sezioni', () => {
   const casi = { 'Latticini e uova': P.BANCO, 'Salumi e formaggi': P.BANCO, 'Dispensa': 'Altro', 'Pane e forno': 'Altro', 'Surgelati': 'Altro', 'Bevande': 'Altro', 'Pesce': 'Pesce', 'boh': 'Altro', '': 'Altro' };
   for (const [da, a] of Object.entries(casi)) assert.strictEqual(P.repartoDi(da), a, da);
   const m = P.migraAlimenti({ schema: 2, alimenti: { x: { nome: 'X', reparto: 'Dispensa' }, y: { nome: 'Y', reparto: 'Latticini e uova' } } });
-  assert.strictEqual(m.cambiato, true); assert.strictEqual(m.alimenti.schema, 4);
+  assert.strictEqual(m.cambiato, true); assert.strictEqual(m.alimenti.schema, 5); assert.deepStrictEqual(m.alimenti.reparti, P.REPARTI);
   assert.deepStrictEqual([m.alimenti.alimenti.x.reparto, m.alimenti.alimenti.y.reparto], ['Altro', P.BANCO]);
   assert.strictEqual(P.migraAlimenti(m.alimenti).cambiato, false);
 });
@@ -282,7 +282,7 @@ prova('la spesa di prima passa alla versione 4: righe a mano in «Altro», repar
     p001: { testo: 'Riso · 1 kg', fatta: false, dal_piano: true, cibo: 'riso', reparto: 'Dispensa', ordine: 1 },
     m1: { testo: 'Detersivo', fatta: false, dal_piano: false } } };
   const s = P.migraSpesa(v2);
-  assert.strictEqual(s.schema, 4); assert.deepStrictEqual(s.sezioni, P.REPARTI);
+  assert.strictEqual(s.schema, 4); assert.ok(!('sezioni' in s));
   assert.strictEqual(s.righe.p000.fatta, true); assert.strictEqual(s.righe.m1.sezione, 'Altro');
   assert.deepStrictEqual(s.posti.Altro, ['c:riso', 'r:m1']);
   assert.ok(!('reparto' in s.righe.p000) && !('ordine' in s.righe.p001));
@@ -297,8 +297,10 @@ prova('trascinare righe e sezioni: l’ordine resta, e un alimento spostato camb
     { sezione: 'Carne', chiavi: ['c:pollo'] }, { sezione: 'Frutta e verdura', chiavi: ['c:banana', 'c:mela'] }, { sezione: 'Pesce', chiavi: [] },
     { sezione: P.BANCO, chiavi: [] }, { sezione: 'Altro', chiavi: ['c:riso', 'r:m1', 'c:yogurt'] }], an);
   assert.deepStrictEqual(r.alimentiSpostati, [{ cibo: 'yogurt', sezione: 'Altro' }]);
-  an.yogurt.reparto = 'Altro'; /* l'app aggiorna l'anagrafica */
-  assert.deepStrictEqual(vista(r.spesa, an), ['Carne: Pollo', 'Frutta e verdura: Banana, Mela', 'Pesce: ', P.BANCO + ': ', 'Altro: Riso, Detersivo, Yogurt']);
+  an.yogurt.reparto = 'Altro'; /* l'app aggiorna l'anagrafica e l'ordine dei reparti */
+  assert.deepStrictEqual(r.reparti, ['Carne', 'Frutta e verdura', 'Pesce', P.BANCO, 'Altro']);
+  P.impostaReparti(r.reparti);
+  try { assert.deepStrictEqual(vista(r.spesa, an), ['Carne: Pollo', 'Frutta e verdura: Banana, Mela', 'Pesce: ', P.BANCO + ': ', 'Altro: Riso, Detersivo, Yogurt']); } finally { P.impostaReparti(P.REPARTI); }
 });
 prova('la settimana dopo: chi c’era torna al suo posto, i nuovi vanno in fondo alla loro sezione', () => {
   const an = anagSpesa(); an.kiwi = { nome: 'Kiwi', reparto: 'Frutta e verdura' };
@@ -385,6 +387,110 @@ prova('una riga «dal piano» cancellata non torna rigenerando, torna con un pia
   assert.deepStrictEqual(vista(s, an)[0], 'Frutta e verdura: Mela');
   s = P.aggiornaSpesa(s, righeDi(['mela', 'banana'], an), '2026-11-30', true);
   assert.deepStrictEqual(vista(s, an)[0], 'Frutta e verdura: Mela, Banana');
+});
+
+console.log('Reparti modificabili');
+prova('la prima volta i reparti vengono dall’ordine della spesa di prima, «Altro» sempre presente', () => {
+  const m = P.migraAlimenti({ schema: 4, alimenti: { x: { nome: 'X', reparto: 'Carne' } } }, ['Carne', 'Pesce', 'Altro', 'Frutta e verdura', P.BANCO]);
+  assert.deepStrictEqual(m.alimenti.reparti, ['Carne', 'Pesce', 'Altro', 'Frutta e verdura', P.BANCO]);
+  assert.deepStrictEqual(P.repartiValidi(['Pane', 'pane', ' Bevande ', 42]), ['Pane', 'Bevande', 'Altro']);
+  assert.strictEqual(P.migraAlimenti(m.alimenti).cambiato, false);
+});
+prova('rinominare ed eliminare un reparto: alimenti e righe seguono, «Altro» non si tocca', () => {
+  const fa = { schema: 5, reparti: ['Frutta e verdura', 'Pesce', 'Altro'], alimenti: { mela: { nome: 'Mela', reparto: 'Frutta e verdura' }, orata: { nome: 'Orata', reparto: 'Pesce' } } };
+  let sp = { schema: 4, posti: { 'Frutta e verdura': ['c:mela'], Pesce: ['c:orata', 'r:m1'], Altro: ['r:m2'] }, righe: {
+    p0: { testo: 'Mela', fatta: false, dal_piano: true, cibo: 'mela' }, p1: { testo: 'Orata', fatta: false, dal_piano: true, cibo: 'orata' },
+    m1: { testo: 'Ghiaccio', fatta: false, dal_piano: false, sezione: 'Pesce' }, m2: { testo: 'Sapone', fatta: false, dal_piano: false, sezione: 'Altro' } } };
+  const r = P.rinominaReparto(fa, sp, 'Frutta e verdura', 'Ortofrutta');
+  assert.deepStrictEqual(r.alimenti.reparti, ['Ortofrutta', 'Pesce', 'Altro']); assert.strictEqual(r.alimenti.alimenti.mela.reparto, 'Ortofrutta');
+  assert.deepStrictEqual(r.spesa.posti.Ortofrutta, ['c:mela']);
+  assert.throws(() => P.rinominaReparto(fa, sp, 'Altro', 'Varie')); assert.throws(() => P.rinominaReparto(fa, sp, 'Pesce', 'ortofrutta '.toUpperCase().replace('ORTOFRUTTA', 'frutta e verdura')));
+  const e = P.eliminaReparto(r.alimenti, r.spesa, 'Pesce');
+  assert.deepStrictEqual(e.alimenti.reparti, ['Ortofrutta', 'Altro']); assert.strictEqual(e.alimenti.alimenti.orata.reparto, 'Altro'); assert.strictEqual(e.spostati, 1);
+  assert.deepStrictEqual(e.spesa.posti.Altro, ['r:m2', 'c:orata', 'r:m1']); assert.strictEqual(e.spesa.righe.m1.sezione, 'Altro');
+  assert.throws(() => P.eliminaReparto(fa, sp, 'Altro'));
+  assert.deepStrictEqual(P.aggiungiReparto(fa, 'Bevande').reparti, ['Frutta e verdura', 'Pesce', 'Bevande', 'Altro']);
+  assert.throws(() => P.aggiungiReparto(fa, 'pesce'));
+  P.impostaReparti(e.alimenti.reparti);
+  try {
+    assert.deepStrictEqual(P.vistaSpesa(e.spesa, e.alimenti.alimenti).map((v) => v.sezione + ': ' + v.righe.map(([, x]) => x.testo).join(', ')), ['Ortofrutta: Mela', 'Altro: Sapone, Orata, Ghiaccio']);
+    assert.strictEqual(P.repartoDi('Pesce'), 'Altro'); assert.strictEqual(P.repartoDi('Latticini'), 'Altro');
+  } finally { P.impostaReparti(P.REPARTI); }
+});
+
+console.log('Unità di misura');
+const uova = { nome: 'Uova', per_100g: { kcal: 143, proteine: 12.6, carboidrati: 0.7, grassi: 9.5, fibre: 0 }, porzione_g: 110, confezione_g: 330, unita: { singolare: 'uovo', plurale: 'uova', peso_g: 55 } };
+prova('pezzi interi o mezzi si leggono nell’unità, gli altri anche in grammi', () => {
+  assert.strictEqual(P.quantitaDi(uova, 110), '2 uova'); assert.strictEqual(P.quantitaDi(uova, 55), '1 uovo');
+  assert.strictEqual(P.quantitaDi(uova, 82.5), '1,5 uova'); assert.strictEqual(P.quantitaDi(uova, 112), '2 uova');
+  assert.strictEqual(P.quantitaDi(uova, 130), '130 g (circa 2 uova)'); assert.strictEqual(P.quantitaDi(uova, 20), '20 g (meno di 1 uovo)');
+  assert.strictEqual(P.quantitaDi({ unita: 'ml' }, 250), '250 ml'); assert.strictEqual(P.quantitaDi({}, 170), '170 g');
+  assert.strictEqual(P.passoDi(uova), 55); assert.strictEqual(P.passoDi({ porzione_g: 170 }), 170); assert.strictEqual(P.passoDi({}), 100);
+  assert.strictEqual(P.inUnita(uova, 110), 2); assert.strictEqual(P.daUnita(uova, 3), 165); assert.strictEqual(P.daUnita({}, 80), 80);
+});
+prova('unità nell’importazione: facoltativa, controllata, e nella spesa', () => {
+  const A = P.analizza(piano([giorno({})], { alimenti_nuovi: [nuovo('Uova', { unita: { singolare: 'uovo', plurale: 'uova', peso_g: 55 } }), nuovo('Latte', { unita: 'ml' }), nuovo('Strano', { unita: { singolare: 'x' } })] }), {});
+  assert.deepStrictEqual(A.nuovi.map((n) => n.unita), [{ singolare: 'uovo', plurale: 'uova', peso_g: 55 }, 'ml', undefined]);
+  assert.strictEqual(A.avvisi.filter((x) => /unita/.test(x)).length, 1);
+  const r = P.righeSpesa([{ pasti: { colazione: { alimenti: { a: { cibo: 'u', g: 330 }, b: { cibo: 'u', g: 330 } } } } }], { u: uova });
+  assert.strictEqual(r[0].testo, 'Uova · 12 uova (2 confezioni da 6 uova)');
+});
+
+console.log('Ricerca tollerante');
+const DISPENSA = {
+  a: { nome: 'Uovo intero', reparto: P.BANCO }, b: { nome: 'Albume d’uovo', reparto: P.BANCO }, c: { nome: 'Uova', reparto: P.BANCO },
+  d: { nome: 'Yogurt greco 0% Fage', reparto: P.BANCO }, e: { nome: 'Mela Golden', reparto: 'Frutta e verdura' }, f: { nome: 'Pomodori ciliegini', reparto: 'Frutta e verdura' },
+  g: { nome: 'Petto di pollo', reparto: 'Carne' }, h: { nome: 'Caffè', reparto: 'Altro' },
+};
+const trova = (q) => P.cerca(q, DISPENSA).map((id) => DISPENSA[id].nome);
+prova('«uovo» trova uovo, albume d’uovo e uova; singolare e plurale, accenti, maiuscole', () => {
+  assert.deepStrictEqual(trova('uovo').sort(), ['Albume d’uovo', 'Uova', 'Uovo intero'].sort());
+  assert.deepStrictEqual(trova('UOVA').sort(), ['Albume d’uovo', 'Uova', 'Uovo intero'].sort());
+  assert.deepStrictEqual(trova('mele'), ['Mela Golden']); assert.deepStrictEqual(trova('pomodoro'), ['Pomodori ciliegini']);
+  assert.deepStrictEqual(trova('caffe'), ['Caffè']); assert.deepStrictEqual(trova('fage'), ['Yogurt greco 0% Fage']);
+});
+prova('parti di parola, più parole, errori di battitura, reparto', () => {
+  assert.deepStrictEqual(trova('yog'), ['Yogurt greco 0% Fage']); assert.deepStrictEqual(trova('gre yog'), ['Yogurt greco 0% Fage']);
+  assert.deepStrictEqual(trova('yougrt'), ['Yogurt greco 0% Fage']); assert.deepStrictEqual(trova('pettto'), ['Petto di pollo']);
+  assert.deepStrictEqual(trova('carne'), ['Petto di pollo']); assert.deepStrictEqual(trova('zzz'), []);
+  assert.strictEqual(trova('').length, 8); assert.strictEqual(trova('uova')[0], 'Uova');
+});
+
+console.log('Lettura dell’etichetta');
+prova('una tabella copiata con Testo attivo: valori per 100 g, «di cui» ignorati', () => {
+  const t = 'Dichiarazione nutrizionale\nPer 100 g Per porzione (30 g)\nEnergia 1569 kJ / 375 kcal 471 kJ / 113 kcal\nGrassi 8,4 g 2,5 g\ndi cui acidi grassi saturi 1,2 g 0,4 g\nCarboidrati 58 g 17 g\ndi cui zuccheri 1,1 g 0,3 g\nFibre 9,5 g 2,9 g\nProteine 13 g 3,9 g\nSale 0,02 g 0,01 g';
+  const r = P.leggiEtichetta(t);
+  assert.deepStrictEqual(r.valori, { kcal: 375, proteine: 13, carboidrati: 58, grassi: 8.4, fibre: 9.5 });
+  assert.deepStrictEqual(r.incerti, []); assert.strictEqual(r.riuscita, true); assert.strictEqual(r.per, 'g');
+});
+prova('etichetta letta male: valori mancanti, calorie che non tornano, numeri incerti', () => {
+  const r = P.leggiEtichetta('Valori medi per 100 ml\nEnergia kJ/kcal 272/65\nGrassi 3,6 g\ndi cui saturi 2,4 g\nCarboidrati 4,8 g\nProteine 3,3 g', ['4.8']);
+  assert.strictEqual(r.valori.kcal, 65); assert.strictEqual(r.per, 'ml'); assert.strictEqual(r.valori.fibre, null);
+  assert.deepStrictEqual(r.incerti, ['carboidrati', 'fibre']);
+  const z = P.leggiEtichetta('Energia 900 kcal\nGrassi 2 g\nCarboidrati 3 g\nProteine 4 g');
+  assert.ok(z.incerti.includes('kcal'));
+  const n = P.leggiEtichetta('una foto sfocata senza numeri');
+  assert.strictEqual(n.riuscita, false); assert.strictEqual(n.trovati, 0);
+  assert.strictEqual(P.leggiEtichetta('Energia 1046 kJ\nGrassi 1 g\nCarboidrati 1 g\nProteine 1 g').valori.kcal, 250);
+});
+
+console.log('Spesa: righe spuntate');
+prova('le righe spuntate scendono in fondo e si cancellano 48 ore dopo la spunta', () => {
+  const an = anagSpesa();
+  let s = P.aggiornaSpesa({ schema: 4, righe: {} }, righeDi(['mela', 'banana', 'riso'], an), '2026-11-23', true);
+  const idMela = Object.keys(s.righe).find((id) => s.righe[id].cibo === 'mela');
+  s.righe[idMela].fatta = true;
+  assert.deepStrictEqual(vista(s, an)[0], 'Frutta e verdura: Banana, Mela');
+  const t0 = Date.parse('2026-11-28T10:00:00Z');
+  let r = P.pulisciSpesa(s, t0); assert.strictEqual(r.cambiato, true); assert.strictEqual(r.spesa.righe[idMela].fatta_il, '2026-11-28T10:00:00.000Z');
+  r = P.pulisciSpesa(r.spesa, t0 + 47 * 3600e3); assert.strictEqual(r.tolte.length, 0); assert.strictEqual(r.cambiato, false);
+  /* la spunta tolta prima: la riga resta */
+  const s2 = clona(r.spesa); s2.righe[idMela].fatta = false;
+  const r2 = P.pulisciSpesa(s2, t0 + 49 * 3600e3); assert.strictEqual(r2.tolte.length, 0); assert.ok(!('fatta_il' in r2.spesa.righe[idMela]));
+  r = P.pulisciSpesa(r.spesa, t0 + 48 * 3600e3); assert.strictEqual(r.tolte.length, 1); assert.ok(!(idMela in r.spesa.righe));
+  /* e rigenerando non torna, finché non arriva un piano nuovo */
+  const s3 = P.aggiornaSpesa(r.spesa, righeDi(['mela', 'banana', 'riso'], an), '2026-11-23');
+  assert.deepStrictEqual(vista(s3, an)[0], 'Frutta e verdura: Banana');
 });
 
 console.log('\n' + ok + ' prove riuscite, ' + ko + ' fallite');

@@ -4,7 +4,7 @@
 (function (root) {
 'use strict';
 
-const SCHEMA = 4;
+const SCHEMA = 5;
 const P = 'wm1:';
 const RAMO = 'main';
 const ATTESA = 10000;      /* calma dopo l'ultima modifica */
@@ -120,14 +120,16 @@ const BREVE = {
 const LEGGIMI = '# Dati di Weekly Menu\n\n'
   + 'Questo repository contiene i dati dell’app Weekly Menu. Li scrive l’app da sola, a ogni salvataggio.\n'
   + 'Il piano della settimana si prepara fuori dall’app e si importa seguendo `FORMATO.md` del repository `weekly-menu`.\n\n'
-  + '- `alimenti.json`: l’anagrafica. Per ogni alimento: `nome`, valori `per_100g` (kcal, proteine, carboidrati, grassi, fibre, in grammi),\n'
-  + '  `porzione_g`, `confezione_g`, `reparto`, `codice_a_barre`, `fonte` e il link `foto`. Nel piano usa i nomi esattamente come qui.\n'
+  + '- `alimenti.json`: l’anagrafica. `reparti` è l’elenco dei reparti del supermercato, nell’ordine della lista della spesa;\n'
+  + '  «Altro» c’è sempre. Per ogni alimento: `nome`, valori `per_100g` (kcal, proteine, carboidrati, grassi, fibre, in grammi),\n'
+  + '  `porzione_g`, `confezione_g`, `reparto` (uno di `reparti`), `unita` (facoltativa: "ml", oppure un oggetto con `singolare`,\n'
+  + '  `plurale` e `peso_g` per gli alimenti a pezzi), `codice_a_barre`, `fonte` e il link `foto`. Nel piano usa i nomi esattamente come qui.\n'
   + '- `obiettivi.json`: per tipo di giornata (`riposo`, `palestra`, `apnea`) calorie e macro come intervalli `min`–`max`.\n'
   + '  Dentro l’intervallo un valore è in obiettivo; fuori di poco (`vicino`: 5% per le calorie, 10% per i macro) va bene così.\n'
   + '- `giornate/AAAA-MM.json`: le giornate del mese, con tipo, serata impegnata, pasti, alternative e pasti già mangiati.\n'
   + '- `settimane/AAAA-MM-GG.json`: un file per ogni piano importato, con le sessioni di preparazione.\n'
-  + '- `spesa.json`: le righe della lista della spesa, con l’ordine delle sezioni (`sezioni`) e il posto ricordato di ogni voce (`posti`).\n'
-  + '  Le sezioni, che sono anche i reparti dell’anagrafica: Frutta e verdura, Pesce, Salumi, formaggi, latticini e uova, Carne, Altro.\n'
+  + '- `spesa.json`: le righe della lista della spesa (`fatta_il` è quando una riga è stata spuntata: dopo 48 ore si cancella)\n'
+  + '  e il posto ricordato di ogni voce nella sua sezione (`posti`). Le sezioni sono i reparti di `alimenti.json`.\n'
   + '- `foto/<alimento>.json`: la miniatura della foto di un alimento.\n\n'
   + 'Ogni file ha un numero `schema`: è la versione del formato. Puoi modificare questi file anche da qui:\n'
   + 'l’app riceve le modifiche alla riapertura.\n';
