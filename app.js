@@ -1453,6 +1453,7 @@ function rigaSpesa(id, r, k) {
 /* il testo della riga: collegata a un alimento, il tocco apre il suo pannello e la pressione lunga modifica il testo;
    scritta a mano, il tocco la modifica nella riga stessa, come nei Promemoria */
 function testoRigaSpesa(id, coll, v, testo) {
+  if (!coll) return campoRigaTua(id, v.titolo);
   const btn = h('button', { type: 'button', class: 'buy__t', 'data-k': 'riga-' + id,
     'aria-label': (coll ? 'Apri «' + v.titolo + '»' : 'Modifica: ' + v.titolo) + (v.sotto ? '. ' + v.sotto : '') + (coll ? '. Tieni premuto per cambiare il testo' : '') }, testo);
   let timer = null, lungo = false, x0 = 0, y0 = 0;
@@ -1477,6 +1478,33 @@ function testoRigaSpesa(id, coll, v, testo) {
     btn.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   return btn;
+}
+/* una riga scritta a mano è già un campo di testo, con l'aspetto di testo normale, come nei Promemoria: il tocco apre la tastiera
+   sul testo che c'è, con il cursore in fondo. Niente scambi di elementi al tocco, che su iPhone facevano sparire il testo.
+   Invio o un tocco fuori salvano, Esc annulla, lasciata vuota torna il testo di prima */
+function campoRigaTua(id, testo) {
+  const r0 = db.spesa.righe[id];
+  const input = h('input', { class: 'buy__campo' + (isObj(r0) && r0.fatta ? ' buy__campo--fatta' : ''), type: 'text', value: testo, autocomplete: 'off', autocapitalize: 'sentences', autocorrect: 'on', spellcheck: 'true', enterkeyhint: 'done', 'aria-label': 'Riga della spesa: ' + testo, 'data-k': 'riga-' + id });
+  const inFondo = () => { try { const n = input.value.length; if (input.selectionStart !== n || input.selectionEnd !== n) input.setSelectionRange(n, n); } catch (e) { /* niente */ } };
+  let t0 = 0; let annulla = false;
+  input.addEventListener('focus', () => { t0 = Date.now(); annulla = false; arch.occupato(true); inFondo(); setTimeout(inFondo, 0); });
+  /* il tocco mette il cursore dove cade il dito, dopo il fuoco: lo riporto in fondo subito dopo il tocco che ha aperto la riga */
+  const dopoTocco = () => { if (Date.now() - t0 < 600) { inFondo(); setTimeout(inFondo, 0); } };
+  input.addEventListener('select', dopoTocco); input.addEventListener('mouseup', dopoTocco); input.addEventListener('touchend', () => setTimeout(dopoTocco, 0)); input.addEventListener('click', dopoTocco);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+    else if (e.key === 'Escape') { e.preventDefault(); annulla = true; input.blur(); }
+  });
+  input.addEventListener('blur', () => {
+    arch.occupato(false);
+    const v = input.value.trim(); const vera = db.spesa.righe[id];
+    if (annulla || !v || v === testo || !isObj(vera)) { input.value = testo; return; }
+    /* niente ridisegno: il campo mostra già il testo nuovo, e un ridisegno toglierebbe il fuoco alla riga che stai toccando dopo */
+    vera.testo = v; testo = v; salvaSpesa();
+    input.setAttribute('aria-label', 'Riga della spesa: ' + v);
+    const box = input.closest('.buy') && input.closest('.buy').querySelector('input[type=checkbox]'); if (box) box.setAttribute('aria-label', v);
+  });
+  return input;
 }
 /* modifica del testo dentro la riga: Invio o un tocco fuori salvano, Esc annulla, lasciata vuota torna il testo di prima */
 function modificaNellaRiga(id, btn) {
