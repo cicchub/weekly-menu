@@ -12,7 +12,8 @@ Leggi due file del repository privato dei dati, `weekly-menu-dati`:
 - **`alimenti.json`**: l'anagrafica.
   - `reparti`: l'elenco dei reparti del supermercato, nell'ordine della lista della spesa. L'utente lo cambia nell'app.
   - Per ogni alimento:
-    - `nome`;
+    - `nome`, nella forma «Nome alimento (Marca)», per esempio «Yogurt greco bianco 0% (Esselunga)»; senza marca solo il nome, per esempio «Banana»;
+    - `nomi_precedenti`, se c'è: i nomi di prima di una revisione. Usa sempre `nome`;
     - i valori `per_100g`, cioè kcal e grammi di proteine, carboidrati, grassi e fibre (per i liquidi in ml, sono per 100 ml);
     - `porzione_g`, la quantità che si mette di solito in un pasto;
     - `confezione_g`, il peso di una confezione;
@@ -56,7 +57,8 @@ Per un alimento che non c'è, ricava i valori per 100 g dalla foto della tabella
 8. **Il pasto libero** (pizza, cena fuori): `"libero": true`, una `descrizione` breve e la `stima` dei macro del pasto intero.
    - La stima ha `kcal`, `proteine`, `carboidrati`, `grassi` e `fibre`.
    - Niente `alimenti` e niente `alternative`.
-9. **Gli alimenti nuovi**: ognuno ha `nome`, i valori `per_100g` (`kcal`, `proteine`, `carboidrati`, `grassi`, `fibre`) e `porzione_g`. Poi, se li conosci:
+9. **Gli alimenti nuovi**: ognuno ha `nome`, sempre nella forma «Nome alimento (Marca)»: prima che cos'è, poi la marca tra parentesi
+   (per esempio «Burro di arachidi (Whole Earth)»); senza marca solo il nome («Banana»). Poi i valori `per_100g` (`kcal`, `proteine`, `carboidrati`, `grassi`, `fibre`) e `porzione_g`. Poi, se li conosci:
    - `confezione_g`, il peso netto di una confezione, che serve a contare le confezioni da comprare;
    - `codice_a_barre`;
    - `reparto`;
@@ -88,7 +90,8 @@ Per un alimento che non c'è, ricava i valori per 100 g dalla foto della tabella
 
 - **Riconosce gli alimenti**:
   1. prima dal codice a barre;
-  2. poi dal nome identico, senza contare maiuscole, accenti e punteggiatura.
+  2. poi dal nome identico, senza contare maiuscole, accenti e punteggiatura: «Yogurt greco 0% Esselunga» e
+     «Yogurt greco 0% (Esselunga)» sono lo stesso nome. Vale anche un nome precedente (`nomi_precedenti`).
   
   Se un nome è solo simile a uno dell'anagrafica, chiede se è lo stesso alimento. Un alimento sconosciuto e senza valori è un errore.
 - **Non crea doppioni.** Un alimento «nuovo» già presente in anagrafica completa solo quello che manca (foto, codice a barre,

@@ -559,6 +559,29 @@ prova('cambiando i valori, i pasti mangiati e i giorni passati tengono quelli di
   assert.strictEqual(P.valoriUguali({ kcal: 1 }, { kcal: 2 }), false);
 });
 
+console.log('Nomi «Nome alimento (Marca)»');
+prova('la marca va in fondo tra parentesi, ovunque sia nel nome; i nomi giusti restano', () => {
+  const c = (n, m) => P.proponiNome(n, m);
+  assert.strictEqual(c('Yogurt greco bianco 0% Esselunga'), 'Yogurt greco bianco 0% (Esselunga)');
+  assert.strictEqual(c('Esselunga yogurt greco 0%'), 'Yogurt greco 0% (Esselunga)');
+  assert.strictEqual(c('burro di arachidi whole earth'), 'Burro di arachidi (Whole Earth)');
+  assert.strictEqual(c('Pizza La Pizza+1 margherita'), 'Pizza margherita (La Pizza+1)');
+  assert.strictEqual(c('Fette biscottate integrali - Misura'), 'Fette biscottate integrali (Misura)');
+  assert.strictEqual(c('Skyr bianco Muller'), 'Skyr bianco (Müller)');
+  assert.strictEqual(c('yogurt (granarolo)'), 'Yogurt (Granarolo)');
+  assert.strictEqual(c('Yogurt greco 0% (Esselunga)'), 'Yogurt greco 0% (Esselunga)');
+  assert.strictEqual(c('Banana'), 'Banana');
+  /* una marca scritta tra parentesi in anagrafica diventa nota */
+  assert.strictEqual(c('Riso basmati scotti', P.marcheNote({ x: { nome: 'Riso (Scotti)' } })), 'Riso basmati (Scotti)');
+});
+prova('importazione: nomi con e senza parentesi uguali, e i nomi precedenti ritrovano l’alimento', () => {
+  const an = { y: { nome: 'Yogurt greco 0% (Esselunga)', nomi_precedenti: ['Esselunga greco zero'], per_100g: { kcal: 57 }, porzione_g: 170 } };
+  const A = P.analizza(piano([giorno({ colazione: { alimenti: [{ nome: 'Yogurt greco 0% Esselunga', grammi: 170 }] }, pranzo: { alimenti: [{ nome: 'Esselunga greco zero', grammi: 100 }] } })]), { alimenti: an });
+  const esiti = Object.values(A.riferimenti || {}).concat(A.refs || []);
+  const ok = JSON.stringify(A).match(/"tipo":"nome","id":"y"/g) || [];
+  assert.ok(ok.length >= 2, JSON.stringify(A.errori || A.domande));
+});
+
 console.log('Spesa: righe spuntate');
 prova('le righe spuntate scendono in fondo e si cancellano 48 ore dopo la spunta', () => {
   const an = anagSpesa();

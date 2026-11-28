@@ -85,6 +85,8 @@ function quantita(g) {
 }
 
 /* ---------- nomi: uguali, simili ---------- */
+/* il nome e i nomi precedenti di un alimento (quelli di prima di una revisione) */
+const nomiDi = (a) => [a.nome].concat(Array.isArray(a.nomi_precedenti) ? a.nomi_precedenti : []).filter((x) => typeof x === 'string' && x.trim());
 const PAROLE_VUOTE = new Set(['di', 'del', 'della', 'dello', 'dei', 'degli', 'delle', 'al', 'alla', 'allo', 'ai', 'alle', 'con', 'in', 'da', 'per', 'il', 'la', 'lo', 'le', 'gli', 'un', 'una', 'uno']);
 const normalizza = (s) => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const parole = (s) => normalizza(s).split(' ').filter((w) => w && (w.length > 1 || /\d/.test(w)) && !PAROLE_VUOTE.has(w));
@@ -128,6 +130,46 @@ function idDaNome(nome, usati) {
   while (usati.has(id)) id = base + '-' + i++;
   usati.add(id);
   return id;
+}
+
+/* ---------- nomi «Nome alimento (Marca)» ---------- */
+const MARCHE = ['Esselunga', 'Prozis', 'Granarolo', 'Whole Earth', 'Hero', 'Daily Bread', 'La Pizza+1', 'Misura', 'Müller', 'Philadelphia',
+  'Circe', 'Jimmy Joy', 'Tonitto', 'Smart', 'Unes', 'Coop', 'Conad', 'Lidl', 'Carrefour', 'Eurospin', 'Despar', 'Barilla', 'Mulino Bianco',
+  'De Cecco', 'Rummo', 'Garofalo', 'Fage', 'Yomo', 'Alpro', 'Danone', 'Activia', 'Vitasnella', 'Parmalat', 'Zymil', 'Galbani',
+  'Kinder', 'Ferrero', 'Rio Mare', 'Mareblu', 'Findus', 'Orogel', 'Bonduelle', 'Valfrutta', 'Cirio', 'Mutti', 'Knorr',
+  'Pavesi', 'Wasa', 'Fiorentini', 'Kellogg\'s', 'Nestlé', 'Lindt', 'Novi', 'Ritter Sport', 'Valsoia', 'Sojasun', 'Exquisa', 'Arla',
+  'Myprotein', 'Foodspring', 'Enervit', 'Lurisia', 'San Benedetto', 'Amadori', 'Fileni', 'Beretta', 'Rovagnati', 'Negroni'];
+/* le marche note: l'elenco più quelle già scritte tra parentesi in anagrafica */
+function marcheNote(anagrafica) {
+  const out = MARCHE.slice();
+  for (const a of Object.values(isObj(anagrafica) ? anagrafica : {})) {
+    const m = isObj(a) && typeof a.nome === 'string' && a.nome.match(/\(([^()]+)\)\s*$/);
+    if (m && !out.some((x) => normalizza(x) === normalizza(m[1]))) out.push(m[1].trim());
+  }
+  return out;
+}
+const pulisciSpazi = (t) => t.replace(/\s+/g, ' ').replace(/\s+([,.;:)])/g, '$1').replace(/\(\s+/g, '(').replace(/^[\s,;:-]+|[\s,;:-]+$/g, '').trim();
+const maiuscola = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+/* il nome secondo la regola «Nome alimento (Marca)»: trova la marca in qualunque punto del nome e la mette in fondo tra parentesi.
+   Un nome già nella forma giusta resta com'è; senza marca riconosciuta resta il nome, con l'iniziale maiuscola */
+function proponiNome(nome, marche) {
+  const n0 = pulisciSpazi(String(nome || ''));
+  if (!n0) return n0;
+  const lista = (Array.isArray(marche) ? marche : MARCHE).slice().sort((a, b) => b.length - a.length);
+  const fine = n0.match(/^(.*\S)\s*\(([^()]+)\)$/);
+  if (fine) return maiuscola(pulisciSpazi(fine[1])) + ' (' + (lista.find((x) => normalizza(x) === normalizza(fine[2])) || fine[2].trim()) + ')';
+  const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  for (const m of lista) {
+    /* la marca come parola intera, senza contare maiuscole, accenti e parentesi intorno */
+    const forma = esc(m).replace(/[aàá]/gi, '[aàá]').replace(/[eèé]/gi, '[eèé]').replace(/[iìí]/gi, '[iìí]').replace(/[oòó]/gi, '[oòó]').replace(/[uùúü]/gi, '[uùúü]').replace(/\\ /g, '\\s+');
+    const re = new RegExp('(^|[\\s,(\\-])\\(?' + forma + '\\)?(?=$|[\\s,)\\-])', 'i');
+    const t = n0.match(re);
+    if (!t) continue;
+    const resto = pulisciSpazi(n0.slice(0, t.index) + (t[1] === '(' ? '' : t[1]) + ' ' + n0.slice(t.index + t[0].length));
+    if (!resto) return n0;
+    return maiuscola(resto) + ' (' + m + ')';
+  }
+  return maiuscola(n0);
 }
 
 /* ---------- valori ---------- */
@@ -344,7 +386,8 @@ function analizza(testo, ctx) {
   }
   /* un alimento nuovo potrebbe essere già in anagrafica */
   const perCodice = (c) => Object.keys(anag).find((id) => isObj(anag[id]) && anag[id].codice_a_barre && String(anag[id].codice_a_barre) === c);
-  const perNome = (s) => { const k = chiaveNome(s); return Object.keys(anag).find((id) => isObj(anag[id]) && chiaveNome(anag[id].nome) === k); };
+  /* il nome di adesso o uno dei nomi precedenti: un piano scritto prima di rinominare l'alimento lo ritrova */
+  const perNome = (s) => { const k = chiaveNome(s); return Object.keys(anag).find((id) => isObj(anag[id]) && nomiDi(anag[id]).some((x) => chiaveNome(x) === k)); };
   for (const n of A.nuovi) {
     let id;
     if (n.codice && (id = perCodice(n.codice))) n.esito = { tipo: 'codice', id };
@@ -1131,7 +1174,7 @@ function consigli(day, ctx) {
 const Piano = {
   FORMATO, VERSIONE, MACRO, NOMI_MACRO, PASTI, ID_PASTI, REPARTI, BANCO, VICINO, OBIETTIVI_INIZIALI,
   normalizza, chiaveNome, somiglianza, piuSimile, idDaNome, dataValida, spostaData, dateTra, quantita,
-  valori, zero, somma, perGrammi, vociDi, alimentoVoce, valoriUguali, bloccaValori, sbloccaPasto, totaleVoci, totalePasto, totaleGiorno, intervalliDi, vicinoDi, valuta, lontani, descriviStato, migraObiettivi,
+  MARCHE, marcheNote, proponiNome, nomiDi, valori, zero, somma, perGrammi, vociDi, alimentoVoce, valoriUguali, bloccaValori, sbloccaPasto, totaleVoci, totalePasto, totaleGiorno, intervalliDi, vicinoDi, valuta, lontani, descriviStato, migraObiettivi,
   giornoVuoto, haContenuto, sostituisci, estrai, analizza, stato, costruisci, calcolaPreparazioni,
   repartoDi, repartiValidi, impostaReparti, repartiInUso, rinominaReparto, eliminaReparto, aggiungiReparto, migraAlimenti, righeSpesa, titoloSpesa, quandoSpesa, vistaRiga,
   unitaDi, unitaValida, quantitaDi, quantitaParti, siglaUnita, passoDi, inUnita, daUnita, cerca, leggiEtichetta, pulisciSpesa, DURATA_SPUNTA, chiaveRiga, migraSpesa, sezioneDi, vistaSpesa, ordinaSpesa, aggiornaSpesa, aggiungiRiga, togliRighe, rimettiRighe,

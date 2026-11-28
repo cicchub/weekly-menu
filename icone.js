@@ -1,6 +1,6 @@
 /* Weekly Menu · icone.js
    Icone a linea di Lucide (https://lucide.dev), versione 1.77.0. Solo gli elementi geometrici di ogni icona:
-   l'app li disegna con lo stesso spessore ovunque. Icone usate: apple, arrow-left-right, bed, biceps-flexed, calendar-days, camera, carrot, check, chevron-left, chevron-right, circle-check, circle-help, clipboard-paste, cloud, coffee, download, dumbbell, equal-approximately, gauge, menu, minus, moon, plus, refresh-cw, scan-text, search, settings, shopping-cart, trash-2, triangle-alert, utensils, waves, x, zap.
+   l'app li disegna con lo stesso spessore ovunque. Icone usate: apple, arrow-left-right, bed, biceps-flexed, calendar-days, camera, carrot, check, chevron-down, chevron-left, chevron-right, circle-check, circle-help, clipboard-paste, cloud, cloud-upload, coffee, download, dumbbell, equal-approximately, gauge, menu, minus, moon, plus, refresh-cw, scan-text, search, settings, shopping-cart, trash-2, triangle-alert, utensils, waves, x, zap.
 
    Licenza di Lucide, riportata per intero:
 
@@ -58,12 +58,14 @@ root.ICONE = {"apple":[["path",{"d":"M12 6.528V3a1 1 0 0 1 1-1h0"}],["path",{"d"
 "camera":[["path",{"d":"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"}],["circle",{"cx":"12","cy":"13","r":"3"}]],
 "carrot":[["path",{"d":"M15 16a1 1 0 0 0-7-7q-4 4-5.987 12.385a.5.5 0 0 0 .602.602Q11 20 15 16l-3-3"}],["path",{"d":"M15 9q4 4 7 0-3-4-7 0 4-4 0-7-4 3 0 7"}],["path",{"d":"m8 15-2.58-2.58"}]],
 "check":[["path",{"d":"M20 6 9 17l-5-5"}]],
+"chevron-down":[["path",{"d":"m6 9 6 6 6-6"}]],
 "chevron-left":[["path",{"d":"m15 18-6-6 6-6"}]],
 "chevron-right":[["path",{"d":"m9 18 6-6-6-6"}]],
 "circle-check":[["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"m16 9-5.5 5.5L8 12"}]],
 "circle-help":[["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M9 9.5a3 2.5 0 016 0c0 2-2 2-3 3.5"}],["path",{"d":"M12 17h.01"}]],
 "clipboard-paste":[["path",{"d":"M11 14h10"}],["path",{"d":"M16 4h2a2 2 0 0 1 2 2v1.344"}],["path",{"d":"m17 18 4-4-4-4"}],["path",{"d":"M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113"}],["rect",{"x":"8","y":"2","width":"8","height":"4","rx":"1"}]],
 "cloud":[["path",{"d":"M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"}]],
+"cloud-upload":[["path",{"d":"M12 13v8"}],["path",{"d":"M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"}],["path",{"d":"m8 17 4-4 4 4"}]],
 "coffee":[["path",{"d":"M10 2v2"}],["path",{"d":"M14 2v2"}],["path",{"d":"M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"}],["path",{"d":"M6 2v2"}]],
 "download":[["path",{"d":"M12 15V3"}],["path",{"d":"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"}],["path",{"d":"m7 10 5 5 5-5"}]],
 "dumbbell":[["path",{"d":"M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"}],["path",{"d":"m2.5 21.5 1.4-1.4"}],["path",{"d":"m20.1 3.9 1.4-1.4"}],["path",{"d":"M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"}],["path",{"d":"m9.6 14.4 4.8-4.8"}]],
