@@ -44,6 +44,15 @@ const fmtM = (m, n) => (m.key === 'kcal' ? fmt0(n) : fmtG(n));
 const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt0(Math.abs(n));
 const lc = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 const andJoin = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a[0]);
+/* numeri scritti a mano: «1,5», «1 500» e «1.5» valgono lo stesso. Restituisce NaN se non è un numero, null se è vuoto */
+const leggiNumero = (t) => { const x = String(t).trim().replace(/\s/g, '').replace(',', '.'); return x === '' ? null : Number(x); };
+const numeroTesto = (n) => String(n).replace('.', ',');
+const QTA_MAX = 5000; /* una quantità oltre questo numero (in grammi, ml o pezzi) è un errore di battitura */
+const qtaValida = (n) => n !== null && isFinite(n) && n >= 0 && n <= QTA_MAX;
+/* i grammi di una voce: mai sotto zero, al decimo di grammo */
+const arrotondaG = (g) => Math.max(0, Math.round(g * 10) / 10);
+/* il passo di − e +: una porzione, o un pezzo per gli alimenti a pezzi */
+const unPasso = (a) => '1 ' + (P.unitaDi(a).tipo === 'pezzo' ? P.unitaDi(a).singolare : 'porzione');
 const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function h(tag, props, ...kids) {
   const n = document.createElement(tag);
@@ -298,15 +307,14 @@ function statusOf(k) {
   return { day, tot, iv, val, lontani: lont, vicini: val.filter((x) => x.stato === 'vicino'), ok: !lont.length, pieno: P.haContenuto(day) };
 }
 /* ---------- foto degli alimenti ---------- */
-function iniziale(id) {
-  const n = nomeDi(id).trim();
-  return h('span', { class: 'th th--ini', 'aria-hidden': 'true', text: (n.match(/[A-Za-zÀ-ÿ0-9]/) || ['?'])[0].toUpperCase() });
-}
+/* la prima lettera (o cifra) del nome, al posto della foto che manca */
+const letteraDi = (nome) => ((String(nome).trim().match(/[A-Za-zÀ-ÿ0-9]/) || ['?'])[0]).toUpperCase();
+const iniziale = (id, extra) => h('span', { class: 'th th--ini' + (extra ? ' ' + extra : ''), 'aria-hidden': 'true', text: letteraDi(nomeDi(id)) });
 function thumb(id, extra) {
   const src = db.foto[id] || (ANAG[id] && typeof ANAG[id].foto === 'string' && /^https:\/\//.test(ANAG[id].foto) ? ANAG[id].foto : null);
-  if (!src) { const s = iniziale(id); if (extra) s.classList.add(extra); return s; }
+  if (!src) return iniziale(id, extra);
   const img = h('img', { class: 'th' + (extra ? ' ' + extra : ''), src, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
-  img.addEventListener('error', () => { const s = iniziale(id); if (extra) s.classList.add(extra); img.replaceWith(s); });
+  img.addEventListener('error', () => img.replaceWith(iniziale(id, extra)));
   return img;
 }
 /* una miniatura quadrata di pochi KB, ritagliata al centro, con fondo bianco per le immagini trasparenti */
@@ -342,8 +350,8 @@ function registroFoto() { try { const v = JSON.parse(memoria.getItem(CHIAVE_DIAG
 function annotaFoto(voce) {
   try { const l = registroFoto(); l.unshift(Object.assign({ quando: new Date().toISOString() }, voce)); memoria.setItem(CHIAVE_DIAG, JSON.stringify(l.slice(0, 10))); } catch (e) { /* il registro non è indispensabile */ }
 }
-function conTempo(promessa, ms, msg) {
-  return new Promise((ok, ko) => { const t = setTimeout(() => ko(new Error(msg || 'tempo scaduto')), ms); promessa.then((v) => { clearTimeout(t); ok(v); }, (e) => { clearTimeout(t); ko(e); }); });
+function conTempo(promessa, ms) {
+  return new Promise((ok, ko) => { const t = setTimeout(() => ko(new Error('tempo scaduto')), ms); promessa.then((v) => { clearTimeout(t); ok(v); }, (e) => { clearTimeout(t); ko(e); }); });
 }
 /* dalla foto scelta sul telefono (anche HEIC, che Safari sa leggere): il file si legge direttamente, senza trasformarlo
    prima in un testo enorme, e si riduce subito. Se la lettura come immagine non riesce provo con createImageBitmap */
@@ -366,14 +374,8 @@ async function fotoDaFile(file) {
   if (dati) return { dati };
   return { errore: heic ? 'Non riesco a leggere questa foto HEIC: prova a sceglierla di nuovo o a scattarne un’altra.' : 'Non riesco a leggere questa foto: prova a sceglierla da Foto o a scattarne un’altra.' };
 }
-function siVede(src) {
-  return new Promise((ok) => {
-    const img = new Image(); const t = setTimeout(() => ok(false), 15000);
-    img.referrerPolicy = 'no-referrer';
-    img.onload = () => { clearTimeout(t); ok(true); }; img.onerror = () => { clearTimeout(t); ok(false); };
-    img.src = src;
-  });
-}
+/* la foto si vede dal sito, anche se non si può salvare come miniatura */
+const siVede = (src) => caricaImmagine(src, false, 15000).then(() => true, () => false);
 async function provaFoto(src) {
   const dati = await miniatura(src);
   if (dati) return { stato: 'salvata', dati };
@@ -491,6 +493,9 @@ function testata(titolo, sotto, extra, indietro) {
 }
 
 /* ---------- navigazione ---------- */
+/* la pagina a cui porta «indietro»: da Importa a Settimana, dal giorno aperto dalla Settimana alla Settimana */
+const paginaPrecedente = () => (current() === 'importa' ? 'settimana' : current() === 'oggi' && state.indietro ? state.indietro : null);
+const bottoneIndietro = () => h('button', { type: 'button', class: 'indietro', 'data-k': 'torna-settimana', onclick: () => indietroPagina() }, icon('back'), 'Settimana');
 const state = { indietro: null, entra: null, date: todayKey(), card: 0, settimana: mondayOf(todayKey()), bdMacro: 'kcal', cerca: '', imp: null, alimTab: 'alimenti' };
 let oggiVisto = todayKey();
 const VIEWS = ['oggi', 'settimana', 'spesa', 'alimenti', 'importa'];
@@ -642,7 +647,7 @@ function viewDay() {
   const root = h('div');
   const oggi = key === todayKey() ? null : h('button', { type: 'button', class: 'oggi', 'data-k': 'torna-oggi', onclick: () => {
     const t = todayKey(); state.entra = mondayOf(t) > mondayOf(key) ? 'destra' : mondayOf(t) < mondayOf(key) ? 'sinistra' : null; state.date = t; render(); } }, 'Oggi');
-  const indietro = state.indietro === 'settimana' ? h('button', { type: 'button', class: 'indietro', 'data-k': 'torna-settimana', onclick: () => indietroPagina() }, icon('back'), 'Settimana') : null;
+  const indietro = paginaPrecedente() === 'settimana' ? bottoneIndietro() : null;
   aggiungi(root, testata(title, (title === weekdayName(key) ? '' : weekdayName(key) + ' ') + dayMonth(key), oggi, indietro));
 
   const strip = h('div', { class: 'strip' });
@@ -712,35 +717,45 @@ function vaiAlGiorno(k) {
   state.date = k; render();
   const b = document.querySelector('[data-k="sd-' + k + '"]'); if (b) b.focus();
 }
-/* lo scorrimento parte solo se il movimento è soprattutto orizzontale: la pagina scorre normalmente in verticale */
+/* un gesto che parte solo se il movimento è soprattutto orizzontale: in verticale la pagina scorre come sempre.
+   f.inizia() quando il gesto risulta orizzontale, f.muovi(mx) a ogni movimento, f.verticale() se risulta verticale,
+   f.fine(modo, mx) quando il dito si alza dopo un gesto orizzontale (modo 'x') o senza movimento (modo null) */
+function gestoOrizzontale(ev, f) {
+  const x0 = ev.clientX; const y0 = ev.clientY; let modo = null; let mx = 0;
+  const via = () => { window.removeEventListener('pointermove', muovi); window.removeEventListener('pointerup', su); window.removeEventListener('pointercancel', su); };
+  function muovi(e) {
+    mx = e.clientX - x0; const my = e.clientY - y0;
+    if (!modo) {
+      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      modo = Math.abs(mx) > Math.abs(my) * 1.4 ? 'x' : 'y';
+      if (modo === 'y') { via(); if (f.verticale) f.verticale(); return; }
+      if (f.inizia) f.inizia();
+    }
+    f.muovi(mx);
+  }
+  function su() { via(); f.fine(modo, mx); }
+  window.addEventListener('pointermove', muovi); window.addEventListener('pointerup', su); window.addEventListener('pointercancel', su);
+}
+/* subito dopo uno scorrimento laterale, per un attimo il tocco non conta (non apre e non seleziona niente) */
+const segnaScorso = (el) => { el.dataset.scorso = '1'; setTimeout(() => { delete el.dataset.scorso; }, 350); };
 function scorriSettimana(vista, strip) {
   vista.addEventListener('pointerdown', (ev) => {
     if (ev.button !== undefined && ev.button !== 0) return;
-    const x0 = ev.clientX; const y0 = ev.clientY; const t0 = performance.now(); const W = vista.clientWidth || 1;
-    let modo = null; let dx = 0;
-    const via = () => { window.removeEventListener('pointermove', muovi); window.removeEventListener('pointerup', su); window.removeEventListener('pointercancel', su); };
-    function muovi(e) {
-      const mx = e.clientX - x0; const my = e.clientY - y0;
-      if (!modo) {
-        if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
-        modo = Math.abs(mx) > Math.abs(my) * 1.4 ? 'x' : 'y';
-        if (modo === 'y') { via(); return; }
-        strip.style.transition = 'none';
-      }
-      dx = mx; strip.style.transform = 'translateX(' + dx + 'px)';
-    }
-    function su() {
-      via();
-      if (modo !== 'x') return;
-      vista.dataset.scorso = '1'; setTimeout(() => { delete vista.dataset.scorso; }, 350);
-      const vel = Math.abs(dx) / Math.max(1, performance.now() - t0);
-      strip.style.transition = 'transform .2s ease';
-      if (Math.abs(dx) > W / 3 || (Math.abs(dx) > 40 && vel > 0.4)) {
-        strip.style.transform = 'translateX(' + (dx < 0 ? '-' : '') + '100%)';
-        setTimeout(() => cambiaSettimana(dx < 0 ? 1 : -1), 190);
-      } else strip.style.transform = '';
-    }
-    window.addEventListener('pointermove', muovi); window.addEventListener('pointerup', su); window.addEventListener('pointercancel', su);
+    const t0 = performance.now(); const W = vista.clientWidth || 1;
+    gestoOrizzontale(ev, {
+      inizia: () => { strip.style.transition = 'none'; },
+      muovi: (dx) => { strip.style.transform = 'translateX(' + dx + 'px)'; },
+      fine: (modo, dx) => {
+        if (modo !== 'x') return;
+        segnaScorso(vista);
+        const vel = Math.abs(dx) / Math.max(1, performance.now() - t0);
+        strip.style.transition = 'transform .2s ease';
+        if (Math.abs(dx) > W / 3 || (Math.abs(dx) > 40 && vel > 0.4)) {
+          strip.style.transform = 'translateX(' + (dx < 0 ? '-' : '') + '100%)';
+          setTimeout(() => cambiaSettimana(dx < 0 ? 1 : -1), 190);
+        } else strip.style.transform = '';
+      },
+    });
   });
   /* subito dopo uno scorrimento, il tocco non seleziona un giorno */
   vista.addEventListener('click', (e) => { if (vista.dataset.scorso) { e.preventDefault(); e.stopPropagation(); } }, true);
@@ -763,7 +778,7 @@ function mealNode(key, day, mid, m) {
     aggiungi(sec, rigaScorrevole(testa, 'Elimina il pasto «' + m.nome + '»', () => {
       const tolto = clona(day.pasti[mid]); delete day.pasti[mid]; salvaGiorno(key, 'pasto tolto ' + ddmm(key)); render();
       avviso('«' + m.nome + '» eliminato.', { etichetta: 'Annulla', fn: () => { const d = getDay(key); if (!isObj(d.pasti)) d.pasti = {}; d.pasti[mid] = tolto; salvaGiorno(key, 'pasto rimesso ' + ddmm(key)); render(); } });
-    }, 'sw--testa'));
+    }, { cls: 'sw sw--testa' }));
   } else aggiungi(sec, testa);
   if (m.libero) {
     aggiungi(sec, h('button', { type: 'button', class: 'libero', onclick: () => openMealBreakdown(mid) },
@@ -775,16 +790,16 @@ function mealNode(key, day, mid, m) {
   for (const { id: eid, e } of items) {
     const a = cibo(e.cibo); const st = P.passoDi(a); const v = scaleVoce(e); const nm = nomeDi(e.cibo);
     const q = P.quantitaParti(a, e.g);
-    const cambia = (g) => { e.g = Math.max(0, Math.round(g * 10) / 10); salvaGiorno(key); render(); };
+    const cambia = (g) => { e.g = arrotondaG(g); salvaGiorno(key); render(); };
     const qv = h('button', { type: 'button', class: 'qty__v', 'data-k': 'qty-' + mid + '-' + eid, 'aria-label': 'Quantità di ' + nm + ': ' + q.corta + (q.nota ? ', ' + q.nota : '') + '. Tocca per scriverla',
       onclick: () => scriviQuantita(qv, a, e.g, cambia) }, q.corta);
     const fronte = h('div', { class: 'food sw-fronte', 'data-entry': eid },
       h('button', { type: 'button', class: 'food__main', 'data-k': 'food-' + mid + '-' + eid, onclick: () => openEdit(mid, eid) }, thumb(e.cibo),
         h('span', null, h('b', { text: nm }), h('small', { text: (q.nota ? q.nota + ' · ' : '') + fmt0(v.kcal) + ' kcal' }))),
       h('div', { class: 'qty' },
-        h('button', { type: 'button', 'data-k': 'meno-' + mid + '-' + eid, 'aria-label': 'Meno ' + nm + ': 1 ' + (P.unitaDi(a).tipo === 'pezzo' ? P.unitaDi(a).singolare : 'porzione'), onclick: () => cambia(e.g - st) }, icon('minus')),
+        h('button', { type: 'button', 'data-k': 'meno-' + mid + '-' + eid, 'aria-label': 'Meno ' + nm + ': ' + unPasso(a), onclick: () => cambia(e.g - st) }, icon('minus')),
         qv,
-        h('button', { type: 'button', 'data-k': 'piu-' + mid + '-' + eid, 'aria-label': 'Più ' + nm + ': 1 ' + (P.unitaDi(a).tipo === 'pezzo' ? P.unitaDi(a).singolare : 'porzione'), onclick: () => cambia(e.g + st) }, icon('plus'))));
+        h('button', { type: 'button', 'data-k': 'piu-' + mid + '-' + eid, 'aria-label': 'Più ' + nm + ': ' + unPasso(a), onclick: () => cambia(e.g + st) }, icon('plus'))));
     aggiungi(sec, rigaScorrevole(fronte, 'Togli «' + nm + '» dal pasto', () => {
       const tolto = clona(m.alimenti[eid]); delete m.alimenti[eid]; salvaGiorno(key); render();
       avviso('«' + nm + '» tolto dal pasto.', { etichetta: 'Annulla', fn: () => { const mm = getDay(key).pasti[mid]; if (!isObj(mm)) return; if (!isObj(mm.alimenti)) mm.alimenti = {}; mm.alimenti[eid] = tolto; salvaGiorno(key); render(); } });
@@ -795,18 +810,21 @@ function mealNode(key, day, mid, m) {
     h('button', { type: 'button', class: 'pill pill--soft', 'data-k': 'cambia-' + mid, onclick: () => openAlternatives(mid) }, icon('swap'), 'Cambia')));
   return sec;
 }
-/* una riga che, fatta scorrere verso sinistra, mostra il cestino rosso; fino in fondo elimina */
-function rigaScorrevole(fronte, etichetta, elimina, cls) {
+/* una riga che, fatta scorrere verso sinistra, mostra il cestino rosso; fino in fondo elimina. Uguale in giornata, spesa e reparti.
+   o.cls: le classi della riga (di solito «sw»); o.dietro: la classe dello strato con il cestino; o.attr: altri attributi;
+   o.daSola: false quando è la lista ad avviare lo scorrimento (nella spesa, che ha anche le maniglie) */
+function rigaScorrevole(fronte, etichetta, elimina, o) {
+  o = o || {};
   fronte.classList.add('sw-fronte');
-  const riga = h('div', { class: 'sw' + (cls ? ' ' + cls : '') },
-    h('div', { class: 'sw__dietro' }, h('button', { type: 'button', class: 'buy__cestino', tabindex: '-1', 'aria-label': etichetta, onclick: () => elimina() }, icon('trash-2'))), fronte);
+  const riga = h('div', Object.assign({ class: o.cls || 'sw' }, o.attr || {}),
+    h('div', { class: o.dietro || 'sw__dietro' }, h('button', { type: 'button', class: 'buy__cestino', tabindex: '-1', 'aria-label': etichetta, onclick: () => elimina() }, icon('trash-2'))), fronte);
   riga.elimina = elimina;
-  riga.addEventListener('pointerdown', (ev) => {
+  if (o.daSola !== false) riga.addEventListener('pointerdown', (ev) => {
     if (ev.button !== undefined && ev.button !== 0) return;
     if (ev.target.closest('.buy__cestino, input')) return;
-    if (rigaAperta && rigaAperta !== riga) chiudiRigaAperta();
     scorriRiga(riga, ev);
   });
+  /* subito dopo uno scorrimento laterale, il tocco non apre la riga e non cambia la spunta */
   riga.addEventListener('click', (e) => { if (riga.dataset.scorso && !e.target.closest('.buy__cestino')) { e.preventDefault(); e.stopPropagation(); } }, true);
   return riga;
 }
@@ -814,7 +832,7 @@ function rigaScorrevole(fronte, etichetta, elimina, cls) {
    Il fuoco va dato nello stesso tocco, altrimenti l'iPhone non apre la tastiera */
 function scriviQuantita(btn, a, g, salva) {
   const n0 = P.inUnita(a, g);
-  const input = h('input', { class: 'qty__in', type: 'text', inputmode: 'decimal', enterkeyhint: 'done', autocomplete: 'off', value: String(n0).replace('.', ','), 'aria-label': 'Quantità in ' + P.siglaUnita(a, 2) });
+  const input = h('input', { class: 'qty__in', type: 'text', inputmode: 'decimal', enterkeyhint: 'done', autocomplete: 'off', value: numeroTesto(n0), 'aria-label': 'Quantità in ' + P.siglaUnita(a, 2) });
   const box = h('span', { class: 'qty__scrivi' }, input, h('span', { class: 'qty__u', text: P.siglaUnita(a, n0) }));
   btn.replaceWith(box);
   arch.occupato(true, 'campo');
@@ -824,10 +842,9 @@ function scriviQuantita(btn, a, g, salva) {
   const chiudi = (tieni) => {
     if (fatto) return; fatto = true;
     arch.occupato(false, 'campo');
-    const t = input.value.trim().replace(/\s/g, '').replace(',', '.');
-    const n = Number(t);
+    const n = leggiNumero(input.value);
     /* testo non cambiato: niente da salvare (per gli alimenti a pezzi il numero mostrato è arrotondato) */
-    if (tieni && input.value !== scritto0 && t !== '' && isFinite(n) && n >= 0 && n <= 5000) salva(P.daUnita(a, n)); else render();
+    if (tieni && input.value !== scritto0 && qtaValida(n)) salva(P.daUnita(a, n)); else render();
   };
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); chiudi(true); } else if (e.key === 'Escape') { e.preventDefault(); chiudi(false); } });
   input.addEventListener('blur', () => chiudi(true));
@@ -876,6 +893,13 @@ function aggiornaTesta() {
 }
 /* le schede chiamano questa funzione quando cambia qualcosa: la testa mostra nuvola e X */
 function segnaModifica() { aggiornaTesta(); }
+/* un errore nel salvataggio di una scheda: il motivo in rosso nella scheda, che scorre fin lì; il fuoco sul campo da correggere.
+   Restituisce false, il risultato di un salvataggio non riuscito */
+function erroreScheda(esito, t, campo) {
+  segnala(esito, 'errore', t);
+  try { (campo || esito).scrollIntoView({ block: 'center' }); if (campo) campo.focus(); } catch (e) { /* niente */ }
+  return false;
+}
 async function salvaPannello() { const v = pannello(); if (v && v.salva) await v.salva(false); aggiornaTesta(); }
 /* la X: la scheda torna com'era all'apertura; una scheda nuova si chiude senza creare niente */
 function annullaPannello() {
@@ -918,8 +942,9 @@ function ridisegnaPannello() { const v = pannello(); if (sheetAperto && v) { v.t
 /* torna al pannello precedente senza salvare (dopo un salvataggio); dal primo chiude */
 function tornaIndietro() {
   if (pila.length <= 1) { closeSheet(); return; }
-  pila.pop(); mostraPannello(pannello()); render();
+  togliPannello();
 }
+const togliPannello = () => { pila.pop(); mostraPannello(pannello()); render(); };
 /* una domanda sopra il pannello, per esempio prima di eliminare: scelte = [{v, testo, cls}] */
 function chiedi(titolo, testo, scelte) {
   return new Promise((fine) => {
@@ -955,7 +980,7 @@ async function chiudiPannelli() {
 async function indietroPannello() {
   if (pila.length <= 1) return chiudiPannelli();
   if (!(await lasciaPannello(pannello()))) return false;
-  pila.pop(); mostraPannello(pannello()); render(); return true;
+  togliPannello(); return true;
 }
 /* l'evento «close» arriva dopo: se nel frattempo si è aperto un altro pannello, non va chiuso il suo percorso */
 sheet.addEventListener('close', () => { if (!sheet.open) dopoChiusura(); });
@@ -1063,10 +1088,9 @@ function openDayBreakdown(mk) {
 }
 /* campo numerico che accetta la virgola, come la tastiera italiana */
 function numeroField(valore, label, onChange) {
-  const i = h('input', { class: 'field field--num', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: finito(valore) ? String(valore).replace('.', ',') : '', 'aria-label': label });
+  const i = h('input', { class: 'field field--num', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: finito(valore) ? numeroTesto(valore) : '', 'aria-label': label });
   i.addEventListener('change', () => {
-    const t = i.value.trim().replace(/\s/g, '').replace(',', '.');
-    const n = t === '' ? null : Number(t);
+    const n = leggiNumero(i.value);
     if (n !== null && !isFinite(n)) { i.setAttribute('aria-invalid', 'true'); return; }
     i.removeAttribute('aria-invalid'); onChange(n);
   });
@@ -1256,7 +1280,7 @@ function viewImporta() {
   const I = state.imp;
   const root = h('div');
   aggiungi(root, testata('Importa', 'Il piano della settimana', null,
-    h('button', { type: 'button', class: 'indietro', 'data-k': 'torna-settimana', onclick: () => go('settimana') }, icon('back'), 'Settimana')));
+    bottoneIndietro()));
   const area = h('textarea', { class: 'field area', rows: '8', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', placeholder: 'Incolla qui il piano che ti ha dato Claude', 'aria-label': 'Testo del piano', 'data-k': 'imp-testo' });
   area.value = I.testo;
   area.addEventListener('input', () => { I.testo = area.value; });
@@ -1427,7 +1451,7 @@ function viewWeek() {
 }
 
 /* ---------- lista della spesa: righe di testo libere, nelle sezioni del supermercato ----------
-   Gesti come nelle app Apple: la maniglia a sinistra trascina subito riga o sezione; far scorrere una riga
+   Gesti come nelle app Apple: la maniglia a sinistra trascina subito la riga, anche in un altro reparto; far scorrere una riga
    a sinistra mostra il cestino; «Modifica» serve solo a selezionare più righe da eliminare */
 let spesaSelezione = null; /* null, oppure l'insieme delle righe selezionate con «Modifica» */
 let rigaAperta = null;     /* la riga aperta con lo scorrimento laterale: una sola alla volta */
@@ -1461,15 +1485,12 @@ function rigaSpesa(id, r, k) {
     if (vera) { vera.fatta = box.checked; if (box.checked) vera.fatta_il = new Date().toISOString(); else delete vera.fatta_il; salvaSpesa(); }
     const prima = posizioniRighe(); render(); scivolaRighe(prima);
   });
-  const riga = h('div', { class: 'buy' + (r.fatta ? ' buy--fatta' : ''), 'data-riga': k, 'data-id': id },
-    h('div', { class: 'buy__dietro' }, h('button', { type: 'button', class: 'buy__cestino', tabindex: '-1', 'aria-label': 'Elimina «' + v.titolo + '»', onclick: () => eliminaRighe([id]) }, icon('trash-2'))),
-    h('div', { class: 'buy__fronte sw-fronte' },
-      h('button', { type: 'button', class: 'grip', 'data-grip': 'riga', 'data-k': 'grip-' + k, 'aria-label': 'Sposta «' + v.titolo + '». Trascina, oppure usa le frecce su e giù' }, icon('menu')),
-      box,
-      testoRigaSpesa(id, coll, v, testo)));
-  /* subito dopo uno scorrimento laterale, il tocco non apre la riga e non cambia la spunta */
-  riga.addEventListener('click', (e) => { if (riga.dataset.scorso && !e.target.closest('.buy__cestino')) { e.preventDefault(); e.stopPropagation(); } }, true);
-  return riga;
+  const fronte = h('div', { class: 'buy__fronte' },
+    h('button', { type: 'button', class: 'grip', 'data-k': 'grip-' + k, 'aria-label': 'Sposta «' + v.titolo + '». Trascina, oppure usa le frecce su e giù' }, icon('menu')),
+    box,
+    testoRigaSpesa(id, coll, v, testo));
+  return rigaScorrevole(fronte, 'Elimina «' + v.titolo + '»', () => eliminaRighe([id]),
+    { cls: 'buy' + (r.fatta ? ' buy--fatta' : ''), dietro: 'buy__dietro', attr: { 'data-riga': k, 'data-id': id }, daSola: false });
 }
 /* il testo della riga: scritta a mano è un campo di testo (campoRigaTua); collegata a un alimento, il tocco apre il suo pannello
    e la pressione lunga modifica il testo nella riga */
@@ -1656,9 +1677,7 @@ function applicaOrdine(lista) {
   return r;
 }
 /* le altre righe scivolano per fare posto (animazione FLIP) */
-function animaSpostamento(lista, fn, tenuto) {
-  /* la sezione che contiene la riga tenuta non si anima: una trasformazione su di lei sposterebbe la riga dal dito */
-  const els = [...lista.querySelectorAll('.buy:not(.in-volo), .sez:not(.in-volo)')].filter((e) => !tenuto || !e.contains(tenuto));
+function animaSpostamento(els, fn) {
   const prima = new Map(els.map((e) => [e, e.getBoundingClientRect().top]));
   fn();
   for (const e of els) {
@@ -1668,129 +1687,121 @@ function animaSpostamento(lista, fn, tenuto) {
     requestAnimationFrame(() => { e.style.transition = 'transform .15s ease'; e.style.transform = ''; });
   }
 }
+/* riordinare con le frecce su e giù sulla maniglia: sposta(g, su) muove l'elemento (false se non si può), salva(g) registra
+   l'ordine; dopo il ridisegno il fuoco torna sulla stessa maniglia */
+function riordinaConFrecce(lista, sposta, salva) {
+  lista.addEventListener('keydown', (ev) => {
+    const g = ev.target.closest('.grip'); if (!g || (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown')) return;
+    ev.preventDefault();
+    if (sposta(g, ev.key === 'ArrowUp') === false) return;
+    const chiave = g.getAttribute('data-k');
+    salva(g); render();
+    const n = document.querySelector('[data-k="' + CSS.escape(chiave) + '"]'); if (n) n.focus();
+  });
+}
+/* trascinamento dalla maniglia, uguale per la spesa e per i reparti: parte subito, l'elemento si solleva e resta sotto il dito,
+   le altre righe fanno posto, vicino ai bordi la pagina scorre. Si salva una volta, alla fine.
+   o.dove(y) = {padre, prima}: dove va il posto; o.animabili(el): gli elementi che scivolano; o.fine(): salva il nuovo ordine */
+function trascinaElemento(g, ev, el, lista, o) {
+  /* misuro prima di cambiare qualsiasi cosa: l'elemento si stacca esattamente dov'è */
+  const r0 = el.getBoundingClientRect();
+  const dy = ev.clientY - r0.top; const y0 = ev.clientY; let y = ev.clientY; let rullo = null; let mosso = false; let finito = false;
+  const posto = h('div', { class: 'segnaposto' }); posto.style.height = r0.height + 'px';
+  el.after(posto);
+  Object.assign(el.style, { position: 'fixed', left: r0.left + 'px', top: r0.top + 'px', width: r0.width + 'px', zIndex: 40 });
+  el.classList.add('in-volo'); lista.classList.add('trascino');
+  arch.occupato(true, 'trascina'); /* niente aggiornamenti da GitHub a metà trascinamento */
+  try { g.setPointerCapture(ev.pointerId); } catch (e) { /* niente */ }
+  const colloca = () => {
+    el.style.top = (y - dy) + 'px';
+    const { padre, prima } = o.dove(y);
+    if (posto.parentElement === padre && posto.nextElementSibling === prima) return;
+    animaSpostamento(o.animabili(el), () => padre.insertBefore(posto, prima));
+  };
+  /* la velocità dipende dal tempo passato, non dai fotogrammi: uguale su ogni telefono */
+  let tPrima = performance.now();
+  const scorri = (t) => {
+    /* un ridisegno ha tolto la maniglia: il trascinamento finisce, invece di far scorrere la pagina all'infinito */
+    if (!g.isConnected) { fine(); return; }
+    const dt = Math.min(100, (t || performance.now()) - tPrima); tPrima = t || performance.now();
+    const alto = 90; const dock = document.querySelector('.dock__in'); const basso = (dock ? dock.getBoundingClientRect().top : window.innerHeight) - 30;
+    /* scorre solo dopo che il dito si è mosso: se la riga parte vicino al dock, la pagina sta ferma */
+    const v = !mosso ? 0 : y < alto ? -((alto - y) / 5) : y > basso ? (y - basso) / 5 + 2 : 0;
+    if (v) { window.scrollBy(0, Math.round(v * dt / 16)); colloca(); }
+    rullo = requestAnimationFrame(scorri);
+  };
+  rullo = requestAnimationFrame(scorri);
+  const muovi = (e) => { y = e.clientY; if (Math.abs(y - y0) > 6) mosso = true; colloca(); };
+  function fine() {
+    if (finito) return; finito = true;
+    cancelAnimationFrame(rullo);
+    g.removeEventListener('pointermove', muovi); g.removeEventListener('pointerup', fine); g.removeEventListener('pointercancel', fine);
+    posto.replaceWith(el); el.removeAttribute('style'); el.classList.remove('in-volo'); lista.classList.remove('trascino');
+    try { if (mosso && lista.isConnected) o.fine(); render(); } finally { arch.occupato(false, 'trascina'); }
+  }
+  g.addEventListener('pointermove', muovi); g.addEventListener('pointerup', fine); g.addEventListener('pointercancel', fine);
+}
 function gesti(lista) {
   lista.addEventListener('pointerdown', (ev) => {
     if (ev.button !== undefined && ev.button !== 0) return;
     const g = ev.target.closest('.grip');
     if (g) { chiudiRigaAperta(); trascina(lista, g, ev); return; }
     const riga = ev.target.closest('.buy');
-    if (rigaAperta && rigaAperta !== riga) chiudiRigaAperta();
     if (riga && !ev.target.closest('.buy__cestino')) scorriRiga(riga, ev);
   });
-  lista.addEventListener('keydown', (ev) => {
-    const g = ev.target.closest('.grip'); if (!g || (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown')) return;
-    ev.preventDefault();
-    const su = ev.key === 'ArrowUp'; const chiave = g.getAttribute('data-k');
-    {
-      const el = g.closest('.buy'); const cont = el.parentElement; const fratello = su ? el.previousElementSibling : el.nextElementSibling;
-      if (fratello && fratello.classList.contains('buy')) { if (su) cont.insertBefore(el, fratello); else cont.insertBefore(fratello, el); }
-      else {
-        /* in cima o in fondo alla sezione: passa alla sezione accanto */
-        const s0 = el.closest('.sez'); const s1 = su ? s0.previousElementSibling : s0.nextElementSibling;
-        if (!s1) return;
-        const c1 = s1.querySelector('.sez__righe');
-        if (su) c1.appendChild(el); else c1.insertBefore(el, c1.firstChild);
-      }
-    }
-    const r = applicaOrdine(lista);
-    const dove = g.closest('.sez');
+  riordinaConFrecce(lista, (g, su) => {
+    const el = g.closest('.buy'); const cont = el.parentElement; const fratello = su ? el.previousElementSibling : el.nextElementSibling;
+    if (fratello && fratello.classList.contains('buy')) { if (su) cont.insertBefore(el, fratello); else cont.insertBefore(fratello, el); return true; }
+    /* in cima o in fondo alla sezione: passa alla sezione accanto */
+    const s1 = su ? el.closest('.sez').previousElementSibling : el.closest('.sez').nextElementSibling;
+    if (!s1) return false;
+    const c1 = s1.querySelector('.sez__righe');
+    if (su) c1.appendChild(el); else c1.insertBefore(el, c1.firstChild);
+    return true;
+  }, (g) => {
+    const r = applicaOrdine(lista); const dove = g.closest('.sez');
     if (!r.alimentiSpostati.length) avviso('Spostato in «' + (dove ? dove.dataset.sez : '') + '».');
-    render();
-    /* spostare l'elemento gli toglie il fuoco: lo rimetto sulla stessa maniglia */
-    const n = document.querySelector('[data-k="' + CSS.escape(chiave) + '"]'); if (n) n.focus();
   });
 }
-/* trascinamento dalla maniglia: parte subito, la riga si solleva, le altre fanno posto, vicino ai bordi la lista scorre */
+/* trascinamento di una riga della spesa: va nel reparto sotto il dito, o nel più vicino (un reparto vuoto è alto solo quanto il suo nome) */
 function trascina(lista, g, ev) {
   ev.preventDefault();
-  const sez = g.dataset.grip === 'sez';
-  /* misuro prima di cambiare qualsiasi cosa: l'elemento si stacca esattamente dov'è e resta sotto il dito */
-  const el = g.closest(sez ? '.sez' : '.buy'); const r0 = el.getBoundingClientRect();
-  const dy = ev.clientY - r0.top; const y0 = ev.clientY; let y = ev.clientY; let rullo = null; let mosso = false;
-  const alto0 = sez ? el.querySelector('.sez__head').getBoundingClientRect().height : r0.height;
-  const posto = h('div', { class: 'segnaposto' + (sez ? ' segnaposto--sez' : '') }); posto.style.height = alto0 + 'px';
-  el.after(posto);
-  Object.assign(el.style, { position: 'fixed', left: r0.left + 'px', top: r0.top + 'px', width: r0.width + 'px', zIndex: 40 });
-  el.classList.add('in-volo'); lista.classList.add('trascino');
-  if (sez) {
-    /* trascinando una sezione le altre si chiudono; riallineo la pagina perché il posto resti vicino al dito */
-    lista.classList.add('compatta');
-    window.scrollBy(0, Math.round(posto.getBoundingClientRect().top - r0.top));
-  }
-  arch.occupato(true, 'trascina'); /* niente aggiornamenti da GitHub a metà trascinamento: salvo una volta, alla fine */
-  try { g.setPointerCapture(ev.pointerId); } catch (e) { /* niente */ }
-  const colloca = () => {
-    el.style.top = (y - dy) + 'px';
-    let padre; let prima;
-    if (sez) {
-      const altre = [...lista.querySelectorAll('.sez')].filter((x) => x !== el);
-      prima = altre.find((x) => { const b = x.getBoundingClientRect(); return y < b.top + b.height / 2; }) || null; padre = lista;
-    } else {
+  trascinaElemento(g, ev, g.closest('.buy'), lista, {
+    dove: (y) => {
       const sezioni = [...lista.querySelectorAll('.sez')];
-      /* il reparto sotto il dito, o il più vicino: un reparto vuoto è alto solo quanto il suo nome */
       let dest = sezioni.find((x) => { const b = x.getBoundingClientRect(); return y >= b.top && y <= b.bottom; });
       if (!dest) dest = sezioni.reduce((m, x) => { const b = x.getBoundingClientRect(); const d = y < b.top ? b.top - y : y - b.bottom; return d < m.d ? { x, d } : m; }, { x: sezioni[0], d: Infinity }).x;
-      padre = dest.querySelector('.sez__righe');
-      const righe = [...padre.querySelectorAll('.buy')].filter((x) => x !== el);
-      prima = righe.find((x) => { const b = x.getBoundingClientRect(); return y < b.top + b.height / 2; }) || padre.querySelector('.sez__vuota-t');
-    }
-    if (posto.parentElement === padre && posto.nextElementSibling === prima) return;
-    animaSpostamento(lista, () => padre.insertBefore(posto, prima), el);
-  };
-  /* la velocità dipende dal tempo passato, non dai fotogrammi: uguale su ogni telefono */
-  let tPrima = performance.now();
-  const scorri = (t) => {
-    const dt = Math.min(100, (t || performance.now()) - tPrima); tPrima = t || performance.now();
-    const alto = 90; const dock = document.querySelector('.dock__in'); const basso = (dock ? dock.getBoundingClientRect().top : window.innerHeight) - 30;
-    /* scorre solo dopo che il dito si è mosso: se la riga parte vicino al dock, la pagina sta ferma */
-    const v = !mosso ? 0 : y < alto ? -((alto - y) / 5) : y > basso ? (y - basso) / 5 + 2 : 0;
-    if (!g.isConnected) { fine(); return; }
-    if (v) { window.scrollBy(0, Math.round(v * dt / 16)); colloca(); }
-    rullo = requestAnimationFrame(scorri);
-  };
-  rullo = requestAnimationFrame(scorri);
-  const muovi = (e) => { y = e.clientY; if (Math.abs(y - y0) > 6) mosso = true; colloca(); };
-  let finito = false;
-  const fine = () => {
-    if (finito) return; finito = true;
-    cancelAnimationFrame(rullo);
-    g.removeEventListener('pointermove', muovi); g.removeEventListener('pointerup', fine); g.removeEventListener('pointercancel', fine);
-    posto.replaceWith(el); el.removeAttribute('style'); el.classList.remove('in-volo');
-    lista.classList.remove('trascino', 'compatta');
-    try { if (mosso) applicaOrdine(lista); render(); } finally { arch.occupato(false, 'trascina'); }
-  };
-  g.addEventListener('pointermove', muovi); g.addEventListener('pointerup', fine); g.addEventListener('pointercancel', fine);
+      const padre = dest.querySelector('.sez__righe');
+      const righe = [...padre.querySelectorAll('.buy:not(.in-volo)')];
+      return { padre, prima: righe.find((x) => { const b = x.getBoundingClientRect(); return y < b.top + b.height / 2; }) || null };
+    },
+    /* la sezione che contiene la riga tenuta non si anima: una trasformazione su di lei sposterebbe la riga dal dito */
+    animabili: (el) => [...lista.querySelectorAll('.buy:not(.in-volo), .sez')].filter((e) => !e.contains(el)),
+    fine: () => applicaOrdine(lista),
+  });
 }
 /* scorrimento laterale: parte solo se il movimento è soprattutto orizzontale; fino in fondo elimina */
 function scorriRiga(riga, ev) {
   const fronte = riga.querySelector('.sw-fronte'); if (!fronte) return;
-  const x0 = ev.clientX; const y0 = ev.clientY; const base = riga === rigaAperta ? -LARGO_CESTINO : 0;
-  const W = riga.offsetWidth; let modo = null; let dx = base;
-  const via = () => { window.removeEventListener('pointermove', muovi); window.removeEventListener('pointerup', su); window.removeEventListener('pointercancel', su); };
-  const segnaScorso = () => { riga.dataset.scorso = '1'; setTimeout(() => { delete riga.dataset.scorso; }, 350); };
-  function muovi(e) {
-    const mx = e.clientX - x0; const my = e.clientY - y0;
-    if (!modo) {
-      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
-      modo = Math.abs(mx) > Math.abs(my) * 1.4 ? 'x' : 'y';
-      if (modo === 'y') { via(); if (base) chiudiRigaAperta(); return; }
-      fronte.style.transition = 'none';
-    }
-    dx = Math.min(0, base + mx);
-    fronte.style.transform = 'translateX(' + dx + 'px)';
-    riga.classList.toggle('in-fondo', -dx > W * 0.6);
-  }
-  function su() {
-    via();
-    if (modo === null) { if (base) { chiudiRigaAperta(); segnaScorso(); } return; }
-    if (modo !== 'x') return;
-    segnaScorso();
-    fronte.style.transition = 'transform .2s ease';
-    if (-dx > W * 0.6) { rigaAperta = null; fronte.style.transform = 'translateX(-100%)'; setTimeout(() => (riga.elimina ? riga.elimina() : eliminaRighe([riga.dataset.id])), 180); }
-    else if (-dx > LARGO_CESTINO / 2) { fronte.style.transform = 'translateX(-' + LARGO_CESTINO + 'px)'; riga.classList.add('aperta'); riga.classList.remove('in-fondo'); rigaAperta = riga; }
-    else { fronte.style.transform = ''; riga.classList.remove('aperta', 'in-fondo'); if (rigaAperta === riga) rigaAperta = null; }
-  }
-  window.addEventListener('pointermove', muovi); window.addEventListener('pointerup', su); window.addEventListener('pointercancel', su);
+  const base = riga === rigaAperta ? -LARGO_CESTINO : 0;
+  const W = riga.offsetWidth; let dx = base;
+  gestoOrizzontale(ev, {
+    inizia: () => { fronte.style.transition = 'none'; },
+    verticale: () => { if (base) chiudiRigaAperta(); },
+    muovi: (mx) => {
+      dx = Math.min(0, base + mx);
+      fronte.style.transform = 'translateX(' + dx + 'px)';
+      riga.classList.toggle('in-fondo', -dx > W * 0.6);
+    },
+    fine: (modo) => {
+      if (modo === null) { if (base) { chiudiRigaAperta(); segnaScorso(riga); } return; }
+      segnaScorso(riga);
+      fronte.style.transition = 'transform .2s ease';
+      if (-dx > W * 0.6) { rigaAperta = null; fronte.style.transform = 'translateX(-100%)'; setTimeout(() => riga.elimina(), 180); }
+      else if (-dx > LARGO_CESTINO / 2) { fronte.style.transform = 'translateX(-' + LARGO_CESTINO + 'px)'; riga.classList.add('aperta'); riga.classList.remove('in-fondo'); rigaAperta = riga; }
+      else { fronte.style.transform = ''; riga.classList.remove('aperta', 'in-fondo'); if (rigaAperta === riga) rigaAperta = null; }
+    },
+  });
 }
 /* toccando altrove o scorrendo la pagina, la riga aperta si richiude */
 document.addEventListener('pointerdown', (e) => { if (rigaAperta && !rigaAperta.contains(e.target)) chiudiRigaAperta(); }, true);
@@ -1899,7 +1910,7 @@ function viewReparti() {
   for (const r of elenco) {
     const n = conta[r] || 0;
     const fronte = h('div', { class: 'rep', 'data-rep': r },
-      h('button', { type: 'button', class: 'grip', 'data-grip': 'rep', 'data-k': 'grip-rep-' + r, 'aria-label': 'Sposta il reparto ' + r + '. Trascina, oppure usa le frecce su e giù' }, icon('menu')),
+      h('button', { type: 'button', class: 'grip', 'data-k': 'grip-rep-' + r, 'aria-label': 'Sposta il reparto ' + r + '. Trascina, oppure usa le frecce su e giù' }, icon('menu')),
       h('button', { type: 'button', class: 'rep__t', 'data-k': 'rep-' + r, 'aria-label': r === 'Altro' ? r + ': c’è sempre' : 'Rinomina ' + r, onclick: () => (r === 'Altro' ? avviso('«Altro» c’è sempre: non si rinomina e non si elimina.') : openReparto(r)) },
         h('span', null, h('b', { text: r }), h('small', { text: (n === 1 ? '1 alimento' : n + ' alimenti') + (r === 'Altro' ? ' · c’è sempre' : '') })), r === 'Altro' ? null : icon('chev')));
     aggiungi(lista, r === 'Altro' ? h('div', { class: 'sw sw--fisso' }, fronte) : rigaScorrevole(fronte, 'Elimina il reparto «' + r + '»', () => eliminaRepartoConAnnulla(r)));
@@ -1958,57 +1969,23 @@ function ordineReparti(lista) {
   db.alimenti.reparti = nuovo; salvaReparti('ordine dei reparti');
 }
 function gestiReparti(lista) {
+  /* in fase di cattura, così dalla maniglia non parte lo scorrimento laterale della riga */
   lista.addEventListener('pointerdown', (ev) => {
     if (ev.button !== undefined && ev.button !== 0) return;
     const g = ev.target.closest('.grip'); if (!g) return;
     chiudiRigaAperta(); ev.stopPropagation(); ev.preventDefault();
-    const el = g.closest('.sw'); const r0 = el.getBoundingClientRect(); const dy = ev.clientY - r0.top; const y0 = ev.clientY; let y = ev.clientY; let mosso = false; let rullo = null;
-    const posto = h('div', { class: 'segnaposto' }); posto.style.height = r0.height + 'px';
-    el.after(posto);
-    Object.assign(el.style, { position: 'fixed', left: r0.left + 'px', top: r0.top + 'px', width: r0.width + 'px', zIndex: 40 });
-    el.classList.add('in-volo'); lista.classList.add('trascino');
-    arch.occupato(true, 'trascina');
-    try { g.setPointerCapture(ev.pointerId); } catch (e) { /* niente */ }
-    const colloca = () => {
-      el.style.top = (y - dy) + 'px';
-      const altre = [...lista.querySelectorAll('.sw')].filter((x) => x !== el);
-      const prima = altre.find((x) => { const b = x.getBoundingClientRect(); return y < b.top + b.height / 2; }) || null;
-      if (posto.nextElementSibling === prima && posto.parentElement === lista) return;
-      const els = altre; const top0 = new Map(els.map((e) => [e, e.getBoundingClientRect().top]));
-      lista.insertBefore(posto, prima);
-      for (const e of els) { const d = top0.get(e) - e.getBoundingClientRect().top; if (!d) continue; e.style.transition = 'none'; e.style.transform = 'translateY(' + d + 'px)'; requestAnimationFrame(() => { e.style.transition = 'transform .15s ease'; e.style.transform = ''; }); }
-    };
-    let tPrima = performance.now();
-    const scorri = (t) => {
-      const dt = Math.min(100, (t || performance.now()) - tPrima); tPrima = t || performance.now();
-      const dock = document.querySelector('.dock__in'); const basso = (dock ? dock.getBoundingClientRect().top : window.innerHeight) - 30;
-      const v = !mosso ? 0 : y < 90 ? -((90 - y) / 5) : y > basso ? (y - basso) / 5 + 2 : 0;
-      if (!g.isConnected) { fine(); return; }
-      if (v) { window.scrollBy(0, Math.round(v * dt / 16)); colloca(); }
-      rullo = requestAnimationFrame(scorri);
-    };
-    rullo = requestAnimationFrame(scorri);
-    const muovi = (e) => { y = e.clientY; if (Math.abs(y - y0) > 6) mosso = true; colloca(); };
-    let finito = false;
-    const fine = () => {
-      if (finito) return; finito = true;
-      cancelAnimationFrame(rullo);
-      g.removeEventListener('pointermove', muovi); g.removeEventListener('pointerup', fine); g.removeEventListener('pointercancel', fine);
-      posto.replaceWith(el); el.removeAttribute('style'); el.classList.remove('in-volo'); lista.classList.remove('trascino');
-      try { if (mosso) ordineReparti(lista); render(); } finally { arch.occupato(false, 'trascina'); }
-    };
-    g.addEventListener('pointermove', muovi); g.addEventListener('pointerup', fine); g.addEventListener('pointercancel', fine);
+    trascinaElemento(g, ev, g.closest('.sw'), lista, {
+      dove: (y) => ({ padre: lista, prima: [...lista.querySelectorAll('.sw:not(.in-volo)')].find((x) => { const b = x.getBoundingClientRect(); return y < b.top + b.height / 2; }) || null }),
+      animabili: (el) => [...lista.querySelectorAll('.sw')].filter((x) => x !== el),
+      fine: () => ordineReparti(lista),
+    });
   }, true);
-  lista.addEventListener('keydown', (ev) => {
-    const g = ev.target.closest('.grip'); if (!g || (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown')) return;
-    ev.preventDefault();
-    const el = g.closest('.sw'); const su = ev.key === 'ArrowUp'; const vicino = su ? el.previousElementSibling : el.nextElementSibling;
-    if (!vicino) return;
+  riordinaConFrecce(lista, (g, su) => {
+    const el = g.closest('.sw'); const vicino = su ? el.previousElementSibling : el.nextElementSibling;
+    if (!vicino) return false;
     if (su) lista.insertBefore(el, vicino); else lista.insertBefore(vicino, el);
-    const chiave = g.getAttribute('data-k');
-    ordineReparti(lista); render();
-    const n = document.querySelector('[data-k="' + CSS.escape(chiave) + '"]'); if (n) n.focus();
-  });
+    return true;
+  }, () => ordineReparti(lista));
 }
 /* quante volte un alimento compare nelle giornate salvate, alternative comprese */
 function usatoIn(id) {
@@ -2102,7 +2079,7 @@ async function leggiFotoEtichetta(file, progresso) {
       if (w.confidence < 60) for (const n of String(w.text).match(/\d+(?:[.,]\d+)?/g) || []) dubbi.add(n.replace(',', '.'));
     }
     return { testo: data.text || '', dubbi };
-  } finally { worker.terminate(); }
+  } finally { worker.terminate(); img.width = 0; img.height = 0; /* libera la memoria della foto grande */ }
 }
 const VALORI_LETTI = { kcal: 'calorie', proteine: 'proteine', carboidrati: 'carboidrati', grassi: 'grassi', fibre: 'fibre' };
 
@@ -2131,14 +2108,14 @@ function openAlimento(id, opts) {
       const impact = h('div', { class: 'impact', role: 'status' });
       const paint = (scrivi) => {
         const n = P.inUnita(f, en.g);
-        if (scrivi !== false) num.value = String(n).replace('.', ',');
+        if (scrivi !== false) num.value = numeroTesto(n);
         sigla.textContent = P.siglaUnita(f, n);
         const q = P.quantitaParti(f, en.g); nota.textContent = u.tipo === 'pezzo' ? (q.nota ? fmt0(en.g) + ' g, ' + q.nota : fmt0(en.g) + ' g') : '';
         const v = scaleVoce(en); const { tot, iv } = statusOf(k);
         riempi(impact, macroRiga(v), h('div', { class: 'impact__g', text: 'Giornata: ' + fmt0(tot.kcal) + ' kcal (obiettivo ' + ivTxt(MK.kcal, iv.kcal) + '), proteine ' + fmt0(tot.proteine) + ' g (' + ivTxt(MK.proteine, iv.proteine) + ')' }));
       };
-      const set = (g, scrivi) => { en.g = Math.max(0, Math.round(g * 10) / 10); paint(scrivi); salvaLento(k); };
-      num.addEventListener('input', () => { const t = num.value.trim().replace(/\s/g, '').replace(',', '.'); const n = Number(t); if (t !== '' && isFinite(n) && n >= 0 && n <= 5000) set(P.daUnita(f, n), false); });
+      const set = (g, scrivi) => { en.g = arrotondaG(g); paint(scrivi); salvaLento(k); };
+      num.addEventListener('input', () => { const n = leggiNumero(num.value); if (qtaValida(n)) set(P.daUnita(f, n), false); });
       num.addEventListener('blur', () => paint());
       num.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); num.blur(); } });
       const scorciatoie = [['Mezza porzione', porz * 0.5], ['1 porzione', porz], ['1 e mezza', porz * 1.5], ['2 porzioni', porz * 2]];
@@ -2146,9 +2123,9 @@ function openAlimento(id, opts) {
       riempi(qBox,
         h('p', { class: 'sub', text: 'Quantità ' + toMeal(pasto.mealId, m) }),
         h('div', { class: 'amount' },
-          h('button', { type: 'button', 'data-k': 'edit-meno', 'aria-label': 'Meno: 1 ' + (u.tipo === 'pezzo' ? u.singolare : 'porzione'), onclick: () => set(en.g - st) }, icon('minus')),
+          h('button', { type: 'button', 'data-k': 'edit-meno', 'aria-label': 'Meno: ' + unPasso(f), onclick: () => set(en.g - st) }, icon('minus')),
           h('label', { class: 'amount__n' }, num, sigla),
-          h('button', { type: 'button', 'data-k': 'edit-piu', 'aria-label': 'Più: 1 ' + (u.tipo === 'pezzo' ? u.singolare : 'porzione'), onclick: () => set(en.g + st) }, icon('plus'))),
+          h('button', { type: 'button', 'data-k': 'edit-piu', 'aria-label': 'Più: ' + unPasso(f), onclick: () => set(en.g + st) }, icon('plus'))),
         nota,
         h('div', { class: 'acts' }, scorciatoie.map(([label, g]) => h('button', { type: 'button', class: 'pill pill--plain', onclick: () => set(g) }, label))),
         impact,
@@ -2291,7 +2268,7 @@ function openAlimento(id, opts) {
         delete bozza.foto; segnala(fotoMsg, 'ok', ''); drawFoto(); avviso('Foto di «' + nomeFoto() + '» salvata.'); render();
       } });
     const drawFoto = () => {
-      const lettera = ((nomeFoto().match(/[A-Za-zÀ-ÿ0-9]/) || ['?'])[0]).toUpperCase();
+      const lettera = letteraDi(nomeFoto());
       const vis = nuovo ? (fotoNuova ? h('img', { class: 'th th--foto', src: fotoNuova, alt: '' }) : h('span', { class: 'th th--ini th--foto', 'aria-hidden': 'true', text: lettera })) : thumb(id, 'th--foto');
       riempi(fotoBox,
         h('button', { type: 'button', class: 'cibo__fotobtn', 'data-k': 'alim-foto', 'aria-busy': fotoStato ? 'true' : null, 'aria-label': (haFoto() ? 'Cambia la foto di ' : 'Aggiungi una foto a ') + nomeFoto(), onclick: scelta.scegli },
@@ -2330,7 +2307,7 @@ function openAlimento(id, opts) {
       if (daUscita && nuovo && !nome.value.trim()) { sporco = false; return true; }
       if (salvando) return false;
       salvando = true;
-      const errore = (t, campo) => { segnala(esito, 'errore', t); try { (campo || esito).scrollIntoView({ block: 'center' }); if (campo) campo.focus(); } catch (e) { /* niente */ } return false; };
+      const errore = (t, campo) => erroreScheda(esito, t, campo);
       try {
         /* per un alimento nuovo la foto si salva con lui: se sta arrivando o si sta preparando, la aspetto */
         if (nuovo && scelta.attesa()) {
@@ -2445,7 +2422,7 @@ function openObiettivi() {
       h('p', { class: 'hint', text: 'Fuori dall’intervallo di poco va bene così. La percentuale si calcola sul limite superato: con le proteine da 135 a 150 g e il 10%, sono vicine da 121,5 a 135 g e da 150 a 165 g. Oltre, il valore è lontano.' }),
       h('div', { class: 'card stima' }, pc('Calorie', 'kcal_percento'), pc('Macro', 'macro_percento')),
       esito);
-    const errore = (t) => { segnala(esito, 'errore', t); try { esito.scrollIntoView({ block: 'center' }); } catch (e) { /* niente */ } return false; };
+    const errore = (t) => erroreScheda(esito, t);
     voce.sporco = () => sporco;
     voce.salva = async (daUscita) => {
       for (const t of TIPI) for (const x of MACROS) {
@@ -2660,11 +2637,10 @@ for (const a of document.querySelectorAll('.dock a[data-icona]')) a.insertBefore
 dockTrascinabile();
 document.querySelectorAll('.dock a').forEach((a) => a.addEventListener('click', () => { state.indietro = null; }));
 /* indietro fra le pagine: da Importa a Settimana, dal giorno aperto dalla Settimana alla Settimana */
-const puoTornarePagina = () => current() === 'importa' || (current() === 'oggi' && state.indietro === 'settimana');
+const puoTornarePagina = () => !!paginaPrecedente();
 function indietroPagina() {
-  if (current() === 'importa') { go('settimana'); return true; }
-  if (current() === 'oggi' && state.indietro) { const v = state.indietro; state.indietro = null; go(v); return true; }
-  return false;
+  const v = paginaPrecedente(); if (!v) return false;
+  state.indietro = null; go(v); return true;
 }
 /* scorrendo dal bordo sinistro verso destra si torna indietro, come su iPhone: nel pannello se è aperto, altrimenti nella pagina.
    Parte solo dai primi 16 punti dello schermo e solo verso destra, così non tocca lo scorrimento a sinistra delle righe */
@@ -2697,8 +2673,8 @@ function indietroPagina() {
     const quale = el; x0 = null; attivo = false; el = null;
     /* subito dopo, il clic che segue non deve aprire niente */
     const mangia = (e) => { e.preventDefault(); e.stopPropagation(); }; document.addEventListener('click', mangia, true); setTimeout(() => document.removeEventListener('click', mangia, true), 350);
-    if (!(dx > window.innerWidth * 0.35 || (vel > 0.5 && dx > 40))) { spostaPannello(quale, 'translateX', 0); return; }
     spostaPannello(quale, 'translateX', 0);
+    if (!(dx > window.innerWidth * 0.35 || (vel > 0.5 && dx > 40))) return;
     if (quale === sheet) indietroPannello(); else indietroPagina();
   }, true);
   document.addEventListener('pointercancel', annulla, true);
