@@ -12,7 +12,7 @@ const TIPI = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 
 function crea({ token = 'token-di-prova', statico = null, prefisso = '/finto-github', conReadme = true } = {}) {
   const R = { blobs: new Map(), trees: new Map(), commits: new Map(), ref: null };
-  const ctl = { tokenOk: true, limite: 0, rifiutaPatch: 0, ritardo: 0, giu: false, richieste: [] };
+  const ctl = { tokenOk: true, limite: 0, rifiutaPatch: 0, ritardo: 0, giu: false, corpoLento: false, richieste: [] };
   let n = 0;
 
   const blob = (buf) => { const s = shaBlob(buf); R.blobs.set(s, buf); return s; };
@@ -44,7 +44,7 @@ function crea({ token = 'token-di-prova', statico = null, prefisso = '/finto-git
   }
   function reset(readme) {
     R.blobs.clear(); R.trees.clear(); R.commits.clear(); R.ref = null;
-    Object.assign(ctl, { tokenOk: true, limite: 0, rifiutaPatch: 0, ritardo: 0, giu: false, richieste: [] });
+    Object.assign(ctl, { tokenOk: true, limite: 0, rifiutaPatch: 0, ritardo: 0, giu: false, corpoLento: false, richieste: [] });
     if (readme) scriviDaFuori({ 'README.md': '# weekly-menu-dati\n' }, 'Initial commit');
   }
   reset(conReadme);
@@ -136,6 +136,8 @@ function crea({ token = 'token-di-prova', statico = null, prefisso = '/finto-git
       if (u.pathname.startsWith(prefisso + '/_prova')) return prova(req, res, u.pathname.slice((prefisso + '/_prova').length), corpo, u.searchParams);
       if (!u.pathname.startsWith(prefisso + '/')) return serviStatico(req, res, u.pathname);
       if (ctl.giu) { res.destroy(); return; }
+      /* rete che si blocca a metà: arrivano le intestazioni e un pezzo di risposta, poi più niente */
+      if (ctl.corpoLento) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.write('{"ref":'); return; }
       const vai = () => api(req, res, u.pathname.slice(prefisso.length), corpo);
       if (ctl.ritardo) setTimeout(vai, ctl.ritardo); else vai();
     });
@@ -143,7 +145,7 @@ function crea({ token = 'token-di-prova', statico = null, prefisso = '/finto-git
   return {
     server, R, ctl, file, scriviDaFuori, messaggi, reset,
     ascolta: (porta) => new Promise((ok) => server.listen(porta || 0, '127.0.0.1', () => ok(server.address().port))),
-    chiudi: () => new Promise((ok) => server.close(() => ok())),
+    chiudi: () => new Promise((ok) => { server.close(() => ok()); if (server.closeAllConnections) server.closeAllConnections(); }),
   };
 }
 

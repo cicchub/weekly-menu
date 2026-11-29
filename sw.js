@@ -2,7 +2,7 @@
    Fa aprire l'app anche senza rete. Prima prova la rete (con un limite di tempo), così arriva sempre
    l'ultima versione; se la rete non risponde, usa la copia salvata. Le chiamate a GitHub non passano da qui.
    A ogni pubblicazione cambia VERSIONE, così le copie vecchie vengono buttate. */
-const VERSIONE = 'weekly-menu-2026-11-28h';
+const VERSIONE = 'weekly-menu-2026-11-29a';
 /* i file del lettore dell'etichetta (cartella ocr) sono grandi e cambiano solo con la versione di Tesseract:
    stanno in una cache a parte, che resta tra una pubblicazione e l'altra */
 const OCR = 'weekly-menu-ocr-7.0.0';
@@ -14,12 +14,15 @@ self.addEventListener('install', (ev) => {
     .then(() => self.skipWaiting()));
 });
 
+/* butto solo le copie vecchie di questa app: le altre pagine dello stesso sito (cicchub.github.io) hanno le loro */
 self.addEventListener('activate', (ev) => {
   ev.waitUntil(caches.keys()
-    .then((chiavi) => Promise.all(chiavi.filter((k) => k !== VERSIONE && k !== OCR).map((k) => caches.delete(k))))
+    .then((chiavi) => Promise.all(chiavi.filter((k) => k.startsWith('weekly-menu-') && k !== VERSIONE && k !== OCR).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
+/* salvare una copia può non riuscire (memoria piena): la risposta della rete resta buona e arriva lo stesso */
+const metti = (ev, cache, chiave, rete) => ev.waitUntil(cache.put(chiave, rete.clone()).catch(() => {}));
 function conLimite(promessa, ms) {
   return new Promise((ok, ko) => {
     const t = setTimeout(() => ko(new Error('la rete non risponde')), ms);
@@ -40,7 +43,7 @@ self.addEventListener('fetch', (ev) => {
       const copia = await cache.match(req, { ignoreSearch: true });
       if (copia) return copia;
       const rete = await fetch(req);
-      if (rete.ok && rete.type === 'basic') await cache.put(req, rete.clone());
+      if (rete.ok && rete.type === 'basic') metti(ev, cache, req, rete);
       return rete;
     })());
     return;
@@ -49,10 +52,11 @@ self.addEventListener('fetch', (ev) => {
     const cache = await caches.open(VERSIONE);
     try {
       const rete = await conLimite(fetch(pagina ? new Request(url.href, { cache: 'no-cache', credentials: 'same-origin' }) : new Request(req, { cache: 'no-cache' })), 4000);
-      if (rete.ok && rete.type === 'basic') await cache.put(pagina ? 'index.html' : req, rete.clone());
+      if (rete.ok && rete.type === 'basic') metti(ev, cache, pagina ? 'index.html' : req, rete);
       return rete;
     } catch (e) {
-      const copia = (await cache.match(req, { ignoreSearch: true })) || (pagina ? await cache.match('index.html') : undefined);
+      /* per la pagina prima la copia più recente (index.html), poi quella dell'installazione */
+      const copia = pagina ? ((await cache.match('index.html')) || (await cache.match(req, { ignoreSearch: true }))) : await cache.match(req, { ignoreSearch: true });
       return copia || Response.error();
     }
   })());

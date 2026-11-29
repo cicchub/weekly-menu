@@ -1,6 +1,6 @@
 /* Weekly Menu · icone.js
    Icone a linea di Lucide (https://lucide.dev), versione 1.77.0. Solo gli elementi geometrici di ogni icona:
-   l'app li disegna con lo stesso spessore ovunque. Icone usate: apple, arrow-left-right, bed, biceps-flexed, calendar-days, camera, carrot, check, chevron-down, chevron-left, chevron-right, circle-check, circle-help, clipboard-paste, cloud, cloud-upload, coffee, download, dumbbell, equal-approximately, gauge, menu, minus, moon, plus, refresh-cw, scan-text, search, settings, shopping-cart, trash-2, triangle-alert, utensils, waves, x, zap.
+   l'app li disegna con lo stesso spessore ovunque. Icone usate: apple, arrow-left-right, bed, biceps-flexed, calendar-days, camera, carrot, check, chevron-down, chevron-left, chevron-right, circle-check, circle-help, clipboard-paste, cloud, cloud-upload, coffee, download, dumbbell, equal-approximately, gauge, menu, minus, moon, plus, refresh-cw, scan-text, settings, shopping-cart, trash-2, triangle-alert, utensils, waves, x, zap.
 
    Licenza di Lucide, riportata per intero:
 
@@ -77,7 +77,6 @@ root.ICONE = {"apple":[["path",{"d":"M12 6.528V3a1 1 0 0 1 1-1h0"}],["path",{"d"
 "plus":[["path",{"d":"M5 12h14"}],["path",{"d":"M12 5v14"}]],
 "refresh-cw":[["path",{"d":"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"}],["path",{"d":"M21 3v5h-5"}],["path",{"d":"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"}],["path",{"d":"M8 16H3v5"}]],
 "scan-text":[["path",{"d":"M3 7V5a2 2 0 0 1 2-2h2"}],["path",{"d":"M17 3h2a2 2 0 0 1 2 2v2"}],["path",{"d":"M21 17v2a2 2 0 0 1-2 2h-2"}],["path",{"d":"M7 21H5a2 2 0 0 1-2-2v-2"}],["path",{"d":"M7 8h8"}],["path",{"d":"M7 12h10"}],["path",{"d":"M7 16h6"}]],
-"search":[["path",{"d":"m21 21-4.34-4.34"}],["circle",{"cx":"11","cy":"11","r":"8"}]],
 "settings":[["path",{"d":"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"}],["circle",{"cx":"12","cy":"12","r":"3"}]],
 "shopping-cart":[["path",{"d":"m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18"}],["path",{"d":"M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25"}],["circle",{"cx":"18","cy":"20","r":"2"}],["circle",{"cx":"8","cy":"20","r":"2"}]],
 "trash-2":[["path",{"d":"M10 11v6"}],["path",{"d":"M14 11v6"}],["path",{"d":"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"}],["path",{"d":"M3 6h18"}],["path",{"d":"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"}]],

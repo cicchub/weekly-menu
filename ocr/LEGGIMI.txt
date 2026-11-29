@@ -7,8 +7,10 @@ L'app li scarica solo la prima volta che usi «Leggi dall'etichetta»; poi resta
 File e provenienza (copiati senza modifiche dai pacchetti npm):
 - tesseract.min.js, worker.min.js: tesseract.js 7.0.0 (https://github.com/naptha/tesseract.js),
   licenza Apache 2.0, testo in LICENSE-tesseract.js.txt.
-  Contengono anche, già dichiarati nei commenti dei file: regenerator-runtime (MIT, Facebook, Inc.),
-  buffer (MIT, Feross Aboukhadijeh), ieee754 (BSD-3-Clause, Feross Aboukhadijeh), zlib.js (MIT, imaya).
+  Contengono anche alcune librerie più piccole, con le loro note di licenza nei file
+  tesseract.min.js.LICENSE.txt e worker.min.js.LICENSE.txt (copiati dallo stesso pacchetto):
+  regenerator-runtime (MIT, Facebook, Inc.), buffer (MIT, Feross Aboukhadijeh),
+  ieee754 (BSD-3-Clause, Feross Aboukhadijeh), zlib.js (MIT, imaya).
 - tesseract-core-lstm.wasm.js, tesseract-core-simd-lstm.wasm.js, tesseract-core-relaxedsimd-lstm.wasm.js:
   tesseract.js-core 7.0.0 (https://github.com/naptha/tesseract.js-core), il motore Tesseract OCR compilato in
   WebAssembly, licenza Apache 2.0, testo in LICENSE-tesseract.js-core.txt. Il telefono ne scarica uno solo,

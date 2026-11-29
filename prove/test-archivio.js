@@ -5,17 +5,17 @@ const assert = require('assert');
 const path = require('path');
 const A = require(process.argv[2] ? path.resolve(process.argv[2]) : path.join(__dirname, '..', 'archivio.js'));
 const Finto = require('./finto-github.js');
+const Piano = require(path.join(__dirname, '..', 'piano.js'));
 
 let ok = 0, ko = 0;
 async function prova(nome, fn) {
-  try { await fn(); ok++; console.log('  ok   ' + nome); } catch (e) { ko++; console.log('  NO   ' + nome + '\n       ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join('\n       ') : e)); }
+  try { await fn(); ok++; console.log('  ok   ' + nome); } catch (e) { ko++; console.log('  NO   ' + nome + '\n       ' + (e && e.stack ? e.stack.split('\n').filter((x) => x.trim()).slice(0, 6).join('\n       ') : e)); }
 }
-const giorno = (alimenti, extra) => Object.assign({ attivita: {}, pasti: { colazione: { nome: 'Colazione', ico: '☕', ora: '08:00', mangiato: false, extra: false, alimenti } } }, extra || {});
+const giorno = (alimenti, extra) => Object.assign({ tipo: 'riposo', serata_impegnata: false, pasti: { colazione: { nome: 'Colazione', ora: '08:00', mangiato: false, alimenti } } }, extra || {});
 const demo = () => giorno({ a0: { cibo: 'yogurt', g: 200 }, a1: { cibo: 'avena', g: 50 } });
-const regole = (p) => (/^giornate\//.test(p) ? {
-  atomic: (x) => (x.length === 6 && x[2] === 'pasti' && x[4] === 'alimenti') || (x.length === 4 && x[2] === 'attivita'),
-  baseFor: (x) => (x.length === 2 && x[0] === 'giornate' ? demo() : undefined),
-} : null);
+/* le regole di unione vere, quelle che usa l'app */
+const regole = Piano.regoleUnione;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clona = (v) => JSON.parse(JSON.stringify(v));
 const file = (d) => ({ schema: 1, giornate: { '2026-11-14': d } });
 const gg = (f) => f.giornate['2026-11-14'].pasti.colazione.alimenti;
@@ -24,14 +24,14 @@ function memoria() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); }, key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; }, _m: m };
 }
-function dispositivo(api, nome) {
+function dispositivo(api, nome, extra) {
   const st = memoria();
   const stati = [];
   const arch = A.crea({
-    storage: st, api, regole, onStato: (s) => stati.push(s.stato),
+    storage: st, api, regole, onStato: (s) => stati.push(s.stato), timeout: extra && extra.timeout,
     haDatiUtente: () => arch.elenco().some((p) => p.startsWith('giornate/')),
   });
-  arch.impostaConfig({ repo: 'cicchub/weekly-menu-dati', dispositivo: nome });
+  arch.impostaConfig({ repo: 'nomeutente/weekly-menu-dati', dispositivo: nome });
   return { arch, st, stati };
 }
 const G = 'giornate/2026-11.json';
@@ -69,12 +69,21 @@ const G = 'giornate/2026-11.json';
     const c = []; const m = A.unisci(b, l, r, regole(G), [], c);
     assert.strictEqual(c.length, 0); assert.strictEqual(m.pasti.colazione.ora, '08:30'); assert.strictEqual(m.pasti.colazione.nota, 'campo nuovo');
   });
-  await prova('giornata di prova toccata su due telefoni: niente doppioni', () => {
-    const l = demo(); const r = demo();
-    l.pasti.colazione.alimenti.a0.g = 230; r.pasti.colazione.alimenti.b1 = { cibo: 'banana', g: 120 };
-    const c = []; const m = A.unisci(undefined, { schema: 1, giornate: { '2026-11-14': l } }, { schema: 1, giornate: { '2026-11-14': r } }, regole(G), [], c);
-    const al = m.giornate['2026-11-14'].pasti.colazione.alimenti;
-    assert.strictEqual(c.length, 0); assert.deepStrictEqual(Object.keys(al).sort(), ['a0', 'a1', 'b1']); assert.strictEqual(al.a0.g, 230);
+  await prova('giornata nuova creata su due telefoni: i pasti diversi si uniscono, niente conflitti', () => {
+    const l = Piano.giornoVuoto(); const r = Piano.giornoVuoto();
+    l.pasti.colazione.alimenti.a0 = { cibo: 'yogurt', g: 200 }; r.pasti.pranzo.alimenti.b1 = { cibo: 'riso', g: 80 };
+    const c = []; const m = A.unisci(undefined, { schema: 2, giornate: { '2026-11-14': l } }, { schema: 2, giornate: { '2026-11-14': r } }, regole(G), [], c);
+    const d = m.giornate['2026-11-14'];
+    assert.strictEqual(c.length, 0); assert.strictEqual(d.pasti.colazione.alimenti.a0.g, 200); assert.strictEqual(d.pasti.pranzo.alimenti.b1.g, 80);
+  });
+  await prova('regole vere: alternativa e stima del pasto libero si confrontano intere', () => {
+    const b = file(giorno({}, {})); b.giornate['2026-11-14'].pasti.colazione.alternative = { v1: { alimenti: { x: { cibo: 'pane', g: 50 } } } };
+    b.giornate['2026-11-14'].pasti.colazione.stima = { kcal: 500, proteine: 20, carboidrati: 60, grassi: 15, fibre: 3 };
+    const l = clona(b); const r = clona(b); const dl = l.giornate['2026-11-14'].pasti.colazione; const dr = r.giornate['2026-11-14'].pasti.colazione;
+    dl.alternative.v1.alimenti.x.g = 60; dr.alternative.v1.alimenti.y = { cibo: 'miele', g: 10 };
+    dl.stima.kcal = 600; dr.stima.proteine = 30;
+    const c = []; A.unisci(b, l, r, regole(G), [], c);
+    assert.deepStrictEqual(c.map((x) => x.path.slice(4).join('.')).sort(), ['alternative.v1', 'stima']);
   });
   await prova('spunte della spesa: mai conflitti', () => {
     const c = []; const m = A.unisci({ riso: false }, { riso: true }, { riso: true, pollo: true }, null, [], c);
@@ -105,8 +114,8 @@ const G = 'giornate/2026-11.json';
 
   await prova('primo collegamento con repository senza dati: carica quelli del telefono', async () => {
     scriviTutto(a, datiA());
-    await a.arch.verifica('cicchub/weekly-menu-dati', T);
-    await a.arch.collega('cicchub/weekly-menu-dati', T);
+    await a.arch.verifica('nomeutente/weekly-menu-dati', T);
+    await a.arch.collega('nomeutente/weekly-menu-dati', T);
     const files = Object.keys(f.file()).sort();
     assert.deepStrictEqual(files, ['LEGGIMI.md', 'README.md', 'alimenti.json', 'giornate/2026-11.json', 'obiettivi.json', 'spesa.json']);
     assert.strictEqual(a.arch.stato().stato, 'salvato');
@@ -115,7 +124,7 @@ const G = 'giornate/2026-11.json';
   });
   await prova('telefono nuovo: incollato il token, scarica tutto', async () => {
     b.arch.scrivi('alimenti.json', { schema: 1, alimenti: { yogurt: { nome: 'Yogurt', kcal: 1 } } });
-    await b.arch.collega('cicchub/weekly-menu-dati', T);
+    await b.arch.collega('nomeutente/weekly-menu-dati', T);
     assert.deepStrictEqual(b.arch.leggi(G), a.arch.leggi(G));
     assert.deepStrictEqual(b.arch.leggi('alimenti.json'), a.arch.leggi('alimenti.json'));
     assert.strictEqual(b.arch.stato().stato, 'salvato');
@@ -205,7 +214,7 @@ const G = 'giornate/2026-11.json';
   });
   await prova('file rovinato sul telefono: lo riscarico da GitHub', async () => {
     const c = dispositivo(api, 'Prova');
-    await c.arch.collega('cicchub/weekly-menu-dati', T);
+    await c.arch.collega('nomeutente/weekly-menu-dati', T);
     c.st.setItem('wm1:file:spesa.json', '{rotto');
     assert.strictEqual(c.arch.leggi('spesa.json'), undefined);
     await c.arch.adesso();
@@ -215,7 +224,7 @@ const G = 'giornate/2026-11.json';
   await prova('primo collegamento con dati su entrambi i lati: chiede, poi unisce', async () => {
     const c = dispositivo(api, 'Vecchio telefono');
     c.arch.scrivi('giornate/2026-10.json', { schema: 1, giornate: { '2026-10-30': demo() } });
-    await c.arch.collega('cicchub/weekly-menu-dati', T);
+    await c.arch.collega('nomeutente/weekly-menu-dati', T);
     assert.strictEqual(c.arch.stato().stato, 'scelta');
     await c.arch.scegli('unisci');
     assert.ok(c.arch.copiaAuto()); assert.ok(remoto('giornate/2026-10.json')); assert.ok(c.arch.leggi(G));
@@ -226,9 +235,9 @@ const G = 'giornate/2026-11.json';
     const v = Finto.crea({ conReadme: false }); const pv = await v.ascolta();
     const c = dispositivo('http://127.0.0.1:' + pv + '/finto-github', 'Telefono');
     c.arch.scrivi(G, { schema: 1, giornate: { '2026-11-14': demo() } });
-    const r = await c.arch.verifica('cicchub/weekly-menu-dati', T);
+    const r = await c.arch.verifica('nomeutente/weekly-menu-dati', T);
     assert.ok(/vuoto/.test(r.nota));
-    await c.arch.collega('cicchub/weekly-menu-dati', T);
+    await c.arch.collega('nomeutente/weekly-menu-dati', T);
     assert.deepStrictEqual(Object.keys(v.file()).sort(), ['LEGGIMI.md', G]);
     c.arch.ferma(); await v.chiudi();
   });
@@ -244,7 +253,102 @@ const G = 'giornate/2026-11.json';
     assert.strictEqual(f.messaggi().length, n + 1); assert.ok(/settimane\//.test(f.file()['LEGGIMI.md']));
   });
   await prova('verifica con token sbagliato: messaggio chiaro', async () => {
-    await assert.rejects(a.arch.verifica('cicchub/weekly-menu-dati', 'sbagliato'), (e) => e.tipo === 'token' && !e.message.includes('sbagliato'));
+    await assert.rejects(a.arch.verifica('nomeutente/weekly-menu-dati', 'sbagliato'), (e) => e.tipo === 'token' && !e.message.includes('sbagliato'));
+  });
+
+  console.log('Sincronizzazione: casi difficili');
+  await prova('senza niente da fare: una sola chiamata a GitHub', async () => {
+    await a.arch.adesso(); f.ctl.richieste = [];
+    await a.arch.adesso();
+    assert.deepStrictEqual(f.ctl.richieste.map((x) => x.split(' ')[0]), ['GET']);
+  });
+  await prova('un file cambiato altrove e non qui: 4 chiamate, senza riscaricare la base', async () => {
+    await b.arch.adesso();
+    const d = a.arch.leggi(G); d.giornate['2026-11-14'].pasti.colazione.alimenti.a0.g = 410; a.arch.scrivi(G, d); await a.arch.adesso();
+    f.ctl.richieste = [];
+    await b.arch.adesso();
+    assert.strictEqual(gB().a0.g, 410);
+    assert.strictEqual(f.ctl.richieste.length, 4, f.ctl.richieste.join(', '));
+  });
+  await prova('un file non valido su GitHub: gli altri si salvano e lo stato dice quale', async () => {
+    f.scriviDaFuori({ 'spesa.json': '{ "schema": 4, "righe": {' }, 'modifica a mano sbagliata');
+    const d = a.arch.leggi(G); d.giornate['2026-11-14'].pasti.colazione.alimenti.a1.g = 77; a.arch.scrivi(G, d);
+    await a.arch.adesso();
+    assert.strictEqual(remoto(G).giornate['2026-11-14'].pasti.colazione.alimenti.a1.g, 77);
+    const s = a.arch.stato();
+    assert.strictEqual(s.stato, 'errore'); assert.strictEqual(s.tipo, 'rotto'); assert.ok(/spesa\.json/.test(s.motivo));
+    assert.ok(a.arch.leggi('spesa.json')); /* il file del telefono resta */
+    f.scriviDaFuori({ 'spesa.json': JSON.stringify(a.arch.leggi('spesa.json')) }, 'corretto a mano');
+    await a.arch.adesso();
+    assert.strictEqual(a.arch.stato().stato, 'salvato');
+  });
+  await prova('dati arrivati mentre un pannello è aperto: si applicano solo alla chiusura', async () => {
+    await b.arch.adesso();
+    const d = a.arch.leggi(G); d.giornate['2026-11-14'].pasti.colazione.alimenti.a0.g = 420; a.arch.scrivi(G, d); await a.arch.adesso();
+    f.ctl.ritardo = 40;
+    const p = b.arch.adesso();
+    await sleep(60); b.arch.occupato(true); /* il pannello si apre mentre sta scaricando */
+    await p; f.ctl.ritardo = 0;
+    assert.strictEqual(gB().a0.g, 410, 'niente scritto mentre il pannello è aperto');
+    b.arch.occupato(true, 'campo'); b.arch.occupato(false); /* il pannello si chiude, ma un campo è ancora in scrittura */
+    await sleep(50); assert.strictEqual(gB().a0.g, 410);
+    b.arch.occupato(false, 'campo');
+    for (let i = 0; i < 50 && gB().a0.g !== 420; i++) await sleep(20);
+    assert.strictEqual(gB().a0.g, 420);
+  });
+  await prova('la rete si blocca a metà risposta: errore di rete, la sincronizzazione non resta ferma', async () => {
+    const c = dispositivo(api, 'Lento', { timeout: 300 });
+    await c.arch.collega('nomeutente/weekly-menu-dati', T);
+    f.ctl.corpoLento = true;
+    const t0 = Date.now(); await c.arch.adesso();
+    assert.ok(Date.now() - t0 < 3000); assert.strictEqual(c.arch.stato().tipo, 'rete');
+    f.ctl.corpoLento = false;
+    await c.arch.adesso(); assert.strictEqual(c.arch.stato().stato, 'salvato');
+    c.arch.ferma();
+  });
+  await prova('GitHub giù: errore di rete, poi torna «Salvato»', async () => {
+    const d = a.arch.leggi(G); d.giornate['2026-11-14'].pasti.colazione.alimenti.a1.g = 78; a.arch.scrivi(G, d);
+    f.ctl.giu = true; await a.arch.adesso();
+    assert.strictEqual(a.arch.stato().tipo, 'rete');
+    f.ctl.giu = false; await a.arch.adesso();
+    assert.strictEqual(a.arch.stato().stato, 'salvato'); assert.strictEqual(remoto(G).giornate['2026-11-14'].pasti.colazione.alimenti.a1.g, 78);
+  });
+  await prova('senza connessione: nessuna chiamata, stato «senza rete»', async () => {
+    const prima = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true });
+    try {
+      const d = a.arch.leggi(G); d.giornate['2026-11-14'].pasti.colazione.alimenti.a1.g = 79; a.arch.scrivi(G, d);
+      f.ctl.richieste = []; await a.arch.adesso();
+      assert.strictEqual(f.ctl.richieste.length, 0); assert.strictEqual(a.arch.stato().stato, 'offline');
+    } finally { if (prima) Object.defineProperty(globalThis, 'navigator', prima); else delete globalThis.navigator; }
+    await a.arch.adesso(); assert.strictEqual(a.arch.stato().stato, 'salvato');
+  });
+  await prova('scelta «GitHub» con la memoria piena: niente copia, niente cambiato', async () => {
+    const c = dispositivo(api, 'Pieno');
+    c.arch.scrivi('giornate/2026-09.json', { schema: 2, giornate: { '2026-09-30': demo() } });
+    await c.arch.collega('nomeutente/weekly-menu-dati', T);
+    assert.strictEqual(c.arch.stato().stato, 'scelta');
+    const set0 = c.st.setItem; c.st.setItem = (k, v) => { if (k === 'wm1:copia-auto') throw new Error('QuotaExceededError'); set0(k, v); };
+    await assert.rejects(c.arch.scegli('github'), (e) => e.tipo === 'memoria');
+    assert.ok(c.arch.leggi('giornate/2026-09.json')); assert.strictEqual(c.arch.stato().stato, 'scelta');
+    c.st.setItem = set0;
+    await c.arch.scegli('github');
+    assert.strictEqual(c.arch.leggi('giornate/2026-09.json'), undefined); assert.ok(c.arch.copiaAuto().file['giornate/2026-09.json']);
+    c.arch.ferma();
+  });
+  await prova('file cancellato su GitHub: qui sparisce se non l\'ho toccato', async () => {
+    const P2 = 'giornate/2026-08.json';
+    a.arch.scrivi(P2, { schema: 2, giornate: { '2026-08-01': demo() } }); await a.arch.adesso(); await b.arch.adesso();
+    assert.ok(b.arch.leggi(P2));
+    f.scriviDaFuori({ [P2]: null }, 'cancellato a mano');
+    await b.arch.adesso();
+    assert.strictEqual(b.arch.leggi(P2), undefined);
+  });
+  await prova('copia da ripristinare: controlli', async () => {
+    assert.throws(() => a.arch.controllaCopia({ app: 'altro' }), (e) => e.tipo === 'copia');
+    assert.throws(() => a.arch.controllaCopia({ app: 'weekly-menu', tipo: 'copia-dati', schema: A.SCHEMA + 1, file: { [G]: {} } }), /più nuova/);
+    assert.throws(() => a.arch.controllaCopia({ app: 'weekly-menu', tipo: 'copia-dati', schema: 2, file: { 'altro.txt': 1 } }), /non contiene/);
+    assert.deepStrictEqual(a.arch.controllaCopia({ app: 'weekly-menu', tipo: 'copia-dati', schema: 2, file: { [G]: {} } }), [G]);
   });
 
   a.arch.ferma(); b.arch.ferma();
