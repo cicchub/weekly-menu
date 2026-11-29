@@ -2569,7 +2569,7 @@ function aiutoToken() {
 function apriImpostazioni() {
   openSheet('Impostazioni', (body) => {
     const c = arch.config();
-    const repo = h('input', { class: 'field', type: 'text', value: c.repo, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Repository dei dati' });
+    const repo = h('input', { class: 'field', type: 'text', value: c.repo, placeholder: 'nomeutente/weekly-menu-dati', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Repository dei dati' });
     const disp = h('input', { class: 'field', type: 'text', value: c.dispositivo, autocomplete: 'off', 'aria-label': 'Nome di questo dispositivo' });
     const scad = h('input', { class: 'field', type: 'date', value: c.scadenza || '', 'aria-label': 'Scadenza del token' });
     disp.addEventListener('change', () => arch.impostaConfig({ dispositivo: disp.value.trim() || 'Telefono' }));
@@ -2578,7 +2578,7 @@ function apriImpostazioni() {
     const tokenBox = h('div');
     async function verifica(t) {
       const r = repo.value.trim();
-      if (!/^[\w.-]+\/[\w.-]+$/.test(r)) { segnala(esito, 'errore', 'Scrivi il repository come proprietario/nome, per esempio cicchub/weekly-menu-dati.'); return; }
+      if (!/^[\w.-]+\/[\w.-]+$/.test(r)) { segnala(esito, 'errore', 'Scrivi il repository come proprietario/nome, per esempio nomeutente/weekly-menu-dati.'); return; }
       esito.textContent = 'Verifico…';
       try {
         const v = await arch.verifica(r, t);

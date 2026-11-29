@@ -125,7 +125,7 @@ const LEGGIMI = '# Dati di Weekly Menu\n\n'
   + '  «Altro» c’è sempre. Per ogni alimento: `nome`, valori `per_100g` (kcal, proteine, carboidrati, grassi, fibre, in grammi),\n'
   + '  `porzione_g`, `confezione_g`, `reparto` (uno di `reparti`), `unita` (facoltativa: "ml", oppure un oggetto con `singolare`,\n'
   + '  `plurale` e `peso_g` per gli alimenti a pezzi), `codice_a_barre`, `fonte` e il link `foto`. Nel piano usa i nomi esattamente come qui.\n'
-  + '- `obiettivi.json`: per tipo di giornata (`riposo`, `palestra`, `apnea`) calorie e macro come intervalli `min`–`max`.\n'
+  + '- `obiettivi.json`: per tipo di giornata (per esempio `riposo` e `palestra`) calorie e macro come intervalli `min`–`max`.\n'
   + '  Dentro l’intervallo un valore è in obiettivo; fuori di poco (`vicino`: 5% per le calorie, 10% per i macro) va bene così.\n'
   + '- `giornate/AAAA-MM.json`: le giornate del mese, con tipo, serata impegnata, pasti, alternative e pasti già mangiati.\n'
   + '  Una voce di pasto con `per_100g` tiene i valori di quando è stata mangiata: la scheda dell’alimento è cambiata dopo, e i totali di allora non cambiano.\n'
@@ -149,7 +149,8 @@ function crea(o) {
   const setJ = (k, v) => set(k, JSON.stringify(v));
   const offline = () => !!(root.navigator && root.navigator.onLine === false);
 
-  const cfg = () => Object.assign({ repo: 'cicchub/weekly-menu-dati', dispositivo: 'Telefono', scadenza: '' }, getJ('cfg', {}));
+  /* il repository dei dati si sceglie in Impostazioni: nel codice pubblico nessun nome predefinito */
+  const cfg = () => Object.assign({ repo: '', dispositivo: 'Telefono', scadenza: '' }, getJ('cfg', {}));
   const token = () => get('token') || '';
   const repo = () => cfg().repo;
   const nuovoS = () => ({ collegato: false, head: null, tree: null, files: {}, conflitti: {}, forza: [], note: [], ultimo: null, scelta: null, nuovi: [], rotti: [], leggimi: null });

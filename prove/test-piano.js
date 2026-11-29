@@ -29,11 +29,15 @@ prova('si legge senza errori né avvisi', () => {
   assert.deepStrictEqual(A.errori, []); assert.deepStrictEqual(A.avvisi, []); assert.strictEqual(A.domande.length, 0);
   assert.strictEqual(A.giorni.length, 7); assert.strictEqual(A.nuovi.length, esempio().alimenti_nuovi.length);
 });
+/* obiettivi di prova per l'esempio di FORMATO.md (quelli di partenza dell'app sono generici e più bassi) */
+const OB_ESEMPIO = { tipi: {
+  riposo: { kcal: { min: 2300, max: 2600 }, proteine: { min: 120, max: 160 }, carboidrati: { min: 260, max: 300 }, grassi: { min: 60, max: 80 }, fibre: { min: 25, max: 40 } },
+  palestra: { kcal: { min: 2500, max: 2800 }, proteine: { min: 120, max: 160 }, carboidrati: { min: 320, max: 360 }, grassi: { min: 60, max: 80 }, fibre: { min: 25, max: 40 } } } };
 prova('ogni valore di ogni giornata dell’esempio è in obiettivo', () => {
   const A = P.analizza(esempioTesto, { alimenti: {} });
   const C = P.costruisci(A, {}, { alimenti: {} });
   for (const [d, day] of Object.entries(C.giorni)) {
-    const val = P.valuta(P.totaleGiorno(day, C.alimentiNuovi), P.intervalliDi(day, P.OBIETTIVI_INIZIALI), P.VICINO);
+    const val = P.valuta(P.totaleGiorno(day, C.alimentiNuovi), P.intervalliDi(day, OB_ESEMPIO), P.VICINO);
     assert.deepStrictEqual(val.filter((x) => x.stato !== 'dentro').map(P.descriviStato), [], d);
   }
 });
@@ -236,9 +240,13 @@ prova('percentuali di «vicino» lette da obiettivi.json', () => {
   assert.deepStrictEqual(V, { kcal_percento: 3, macro_percento: 10 });
   assert.strictEqual(P.valuta({ kcal: 2320, proteine: 140, carboidrati: 290, grassi: 70, fibre: 30 }, IV, V)[0].stato, 'lontano');
 });
+const R2 = (min, max) => ({ min, max });
 prova('intervalli per tipo di giornata, con riposo se il tipo non esiste', () => {
-  assert.deepStrictEqual(P.intervalliDi({ tipo: 'apnea' }, P.OBIETTIVI_INIZIALI).carboidrati, { min: 330, max: 360 });
-  assert.deepStrictEqual(P.intervalliDi({ tipo: 'boh' }, P.OBIETTIVI_INIZIALI).kcal, { min: 2400, max: 2600 });
+  assert.deepStrictEqual(P.intervalliDi({ tipo: 'palestra' }, P.OBIETTIVI_INIZIALI).carboidrati, { min: 270, max: 300 });
+  assert.deepStrictEqual(P.intervalliDi({ tipo: 'boh' }, P.OBIETTIVI_INIZIALI).kcal, { min: 2000, max: 2200 });
+  /* un tipo che c'è solo nei dati di chi usa l'app (non tra quelli di partenza) vale lo stesso */
+  const mio = { tipi: { corsa: { nome: 'Corsa', kcal: R2(2500, 2700) } } };
+  assert.deepStrictEqual(P.intervalliDi({ tipo: 'corsa' }, mio).kcal, { min: 2500, max: 2700 });
 });
 prova('obiettivi di prima: quelli inventati si sostituiscono, quelli cambiati diventano intervalli', () => {
   const v2 = { schema: 2, tipi: {

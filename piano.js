@@ -47,17 +47,18 @@ const repartiInUso = () => REP.slice();
    «Di poco» vuol dire fino a VICINO.kcal_percento per le calorie e VICINO.macro_percento per i macro, sul limite superato */
 const VICINO = { kcal_percento: 5, macro_percento: 10 };
 const R = (min, max) => ({ min, max });
+/* valori di partenza generici, per chi installa l'app da zero: si cambiano in Impostazioni → Obiettivi.
+   Quelli di chi usa l'app sono in obiettivi.json, nel repository privato dei dati, non qui */
 const OBIETTIVI_INIZIALI = {
   schema: 3,
   spiegazione: 'Per ogni tipo di giornata, kcal e grammi di proteine, carboidrati, grassi e fibre come intervallo, con min e max. Dentro l’intervallo un valore è «in obiettivo». Fuori di poco è «vicino» e va bene così: fino a vicino.kcal_percento per cento per le calorie e a vicino.macro_percento per cento per i macro, calcolati sul limite superato. Oltre è «lontano».',
   tipi: {
-    riposo: { nome: 'Riposo', kcal: R(2400, 2600), proteine: R(135, 150), carboidrati: R(280, 300), grassi: R(60, 75), fibre: R(25, 35) },
-    palestra: { nome: 'Palestra', kcal: R(2600, 2800), proteine: R(135, 150), carboidrati: R(330, 360), grassi: R(60, 75), fibre: R(25, 35) },
-    apnea: { nome: 'Apnea', kcal: R(2600, 2800), proteine: R(135, 150), carboidrati: R(330, 360), grassi: R(60, 75), fibre: R(25, 35) },
+    riposo: { nome: 'Riposo', kcal: R(2000, 2200), proteine: R(100, 120), carboidrati: R(230, 260), grassi: R(60, 75), fibre: R(25, 35) },
+    palestra: { nome: 'Palestra', kcal: R(2200, 2400), proteine: R(100, 120), carboidrati: R(270, 300), grassi: R(60, 75), fibre: R(25, 35) },
   },
   vicino: VICINO,
 };
-/* i valori di partenza inventati della versione 2: se sono ancora questi, si sostituiscono con gli intervalli veri */
+/* i valori di partenza inventati della versione 2: se sono ancora questi, si sostituiscono con quelli di partenza */
 const OBIETTIVI_V2_INVENTATI = {
   riposo: { kcal: 2400, proteine: 145, carboidrati: 265, grassi: 80, fibre: 30 },
   palestra: { kcal: 2700, proteine: 150, carboidrati: 335, grassi: 80, fibre: 30 },

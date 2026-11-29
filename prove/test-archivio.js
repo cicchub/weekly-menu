@@ -31,7 +31,7 @@ function dispositivo(api, nome, extra) {
     storage: st, api, regole, onStato: (s) => stati.push(s.stato), timeout: extra && extra.timeout,
     haDatiUtente: () => arch.elenco().some((p) => p.startsWith('giornate/')),
   });
-  arch.impostaConfig({ repo: 'cicchub/weekly-menu-dati', dispositivo: nome });
+  arch.impostaConfig({ repo: 'nomeutente/weekly-menu-dati', dispositivo: nome });
   return { arch, st, stati };
 }
 const G = 'giornate/2026-11.json';
@@ -114,8 +114,8 @@ const G = 'giornate/2026-11.json';
 
   await prova('primo collegamento con repository senza dati: carica quelli del telefono', async () => {
     scriviTutto(a, datiA());
-    await a.arch.verifica('cicchub/weekly-menu-dati', T);
-    await a.arch.collega('cicchub/weekly-menu-dati', T);
+    await a.arch.verifica('nomeutente/weekly-menu-dati', T);
+    await a.arch.collega('nomeutente/weekly-menu-dati', T);
     const files = Object.keys(f.file()).sort();
     assert.deepStrictEqual(files, ['LEGGIMI.md', 'README.md', 'alimenti.json', 'giornate/2026-11.json', 'obiettivi.json', 'spesa.json']);
     assert.strictEqual(a.arch.stato().stato, 'salvato');
@@ -124,7 +124,7 @@ const G = 'giornate/2026-11.json';
   });
   await prova('telefono nuovo: incollato il token, scarica tutto', async () => {
     b.arch.scrivi('alimenti.json', { schema: 1, alimenti: { yogurt: { nome: 'Yogurt', kcal: 1 } } });
-    await b.arch.collega('cicchub/weekly-menu-dati', T);
+    await b.arch.collega('nomeutente/weekly-menu-dati', T);
     assert.deepStrictEqual(b.arch.leggi(G), a.arch.leggi(G));
     assert.deepStrictEqual(b.arch.leggi('alimenti.json'), a.arch.leggi('alimenti.json'));
     assert.strictEqual(b.arch.stato().stato, 'salvato');
@@ -214,7 +214,7 @@ const G = 'giornate/2026-11.json';
   });
   await prova('file rovinato sul telefono: lo riscarico da GitHub', async () => {
     const c = dispositivo(api, 'Prova');
-    await c.arch.collega('cicchub/weekly-menu-dati', T);
+    await c.arch.collega('nomeutente/weekly-menu-dati', T);
     c.st.setItem('wm1:file:spesa.json', '{rotto');
     assert.strictEqual(c.arch.leggi('spesa.json'), undefined);
     await c.arch.adesso();
@@ -224,7 +224,7 @@ const G = 'giornate/2026-11.json';
   await prova('primo collegamento con dati su entrambi i lati: chiede, poi unisce', async () => {
     const c = dispositivo(api, 'Vecchio telefono');
     c.arch.scrivi('giornate/2026-10.json', { schema: 1, giornate: { '2026-10-30': demo() } });
-    await c.arch.collega('cicchub/weekly-menu-dati', T);
+    await c.arch.collega('nomeutente/weekly-menu-dati', T);
     assert.strictEqual(c.arch.stato().stato, 'scelta');
     await c.arch.scegli('unisci');
     assert.ok(c.arch.copiaAuto()); assert.ok(remoto('giornate/2026-10.json')); assert.ok(c.arch.leggi(G));
@@ -235,9 +235,9 @@ const G = 'giornate/2026-11.json';
     const v = Finto.crea({ conReadme: false }); const pv = await v.ascolta();
     const c = dispositivo('http://127.0.0.1:' + pv + '/finto-github', 'Telefono');
     c.arch.scrivi(G, { schema: 1, giornate: { '2026-11-14': demo() } });
-    const r = await c.arch.verifica('cicchub/weekly-menu-dati', T);
+    const r = await c.arch.verifica('nomeutente/weekly-menu-dati', T);
     assert.ok(/vuoto/.test(r.nota));
-    await c.arch.collega('cicchub/weekly-menu-dati', T);
+    await c.arch.collega('nomeutente/weekly-menu-dati', T);
     assert.deepStrictEqual(Object.keys(v.file()).sort(), ['LEGGIMI.md', G]);
     c.arch.ferma(); await v.chiudi();
   });
@@ -253,7 +253,7 @@ const G = 'giornate/2026-11.json';
     assert.strictEqual(f.messaggi().length, n + 1); assert.ok(/settimane\//.test(f.file()['LEGGIMI.md']));
   });
   await prova('verifica con token sbagliato: messaggio chiaro', async () => {
-    await assert.rejects(a.arch.verifica('cicchub/weekly-menu-dati', 'sbagliato'), (e) => e.tipo === 'token' && !e.message.includes('sbagliato'));
+    await assert.rejects(a.arch.verifica('nomeutente/weekly-menu-dati', 'sbagliato'), (e) => e.tipo === 'token' && !e.message.includes('sbagliato'));
   });
 
   console.log('Sincronizzazione: casi difficili');
@@ -298,7 +298,7 @@ const G = 'giornate/2026-11.json';
   });
   await prova('la rete si blocca a metà risposta: errore di rete, la sincronizzazione non resta ferma', async () => {
     const c = dispositivo(api, 'Lento', { timeout: 300 });
-    await c.arch.collega('cicchub/weekly-menu-dati', T);
+    await c.arch.collega('nomeutente/weekly-menu-dati', T);
     f.ctl.corpoLento = true;
     const t0 = Date.now(); await c.arch.adesso();
     assert.ok(Date.now() - t0 < 3000); assert.strictEqual(c.arch.stato().tipo, 'rete');
@@ -326,7 +326,7 @@ const G = 'giornate/2026-11.json';
   await prova('scelta «GitHub» con la memoria piena: niente copia, niente cambiato', async () => {
     const c = dispositivo(api, 'Pieno');
     c.arch.scrivi('giornate/2026-09.json', { schema: 2, giornate: { '2026-09-30': demo() } });
-    await c.arch.collega('cicchub/weekly-menu-dati', T);
+    await c.arch.collega('nomeutente/weekly-menu-dati', T);
     assert.strictEqual(c.arch.stato().stato, 'scelta');
     const set0 = c.st.setItem; c.st.setItem = (k, v) => { if (k === 'wm1:copia-auto') throw new Error('QuotaExceededError'); set0(k, v); };
     await assert.rejects(c.arch.scegli('github'), (e) => e.tipo === 'memoria');
