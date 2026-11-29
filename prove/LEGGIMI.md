@@ -1,35 +1,41 @@
 # Prove di Weekly Menu
 
-Servono a controllare il salvataggio e la sincronizzazione (`archivio.js`) senza toccare il vero GitHub.
-Non fanno parte dell'app: il telefono non le scarica.
+Servono a controllare la logica dell'app (`piano.js`), il salvataggio e la sincronizzazione (`archivio.js`) senza toccare
+il vero GitHub. Non fanno parte dell'app: il telefono non le scarica.
 
 ## Test automatici
 
 Dalla cartella del repository, con Node 18 o più recente:
 
 ```
-node prove/test-archivio.js
 node prove/test-piano.js
+node prove/test-archivio.js
 node prove/test-testi.js
 ```
 
-`test-archivio.js` prova l'unione delle modifiche e la sincronizzazione con un finto GitHub in memoria: primo collegamento,
-telefono nuovo, modifiche da due dispositivi, conflitti, invii incrociati, token rifiutato, troppe richieste, ripristino,
-repository vuoto, file rovinato, LEGGIMI da aggiornare.
+Alla fine ogni file scrive quante prove sono riuscite e quante fallite; se una fallisce, il comando termina con un errore.
 
-`test-piano.js` prova l'importazione del piano (`piano.js`):
-- l'esempio di `FORMATO.md` letto senza errori e dentro le tolleranze, così il documento e l'app restano allineati;
-- il riconoscimento degli alimenti: codice a barre, nome identico, nome simile con la domanda, niente doppioni;
-- gli errori del testo;
-- la sostituzione di una settimana con i pasti già mangiati che restano;
-- la lista della spesa e le preparazioni;
-- gli intervalli degli obiettivi e lo stato di ogni valore (in obiettivo, vicino, lontano), con il passaggio dagli obiettivi di prima.
+`test-piano.js` prova la logica di `piano.js`:
+- l'esempio di `FORMATO.md` letto senza errori, così il documento e l'app restano allineati;
+- l'importazione: riconoscimento degli alimenti (codice a barre, nome identico, nome simile con la domanda, nomi con e
+  senza la marca tra parentesi, nomi precedenti, il nome attuale che vince su un nome precedente), errori del testo,
+  virgolette tipografiche, nomi dei pasti scritti in altro modo, tipi di giornata;
+- la sostituzione di una settimana, con i pasti già mangiati che restano;
+- gli obiettivi a intervalli e lo stato di ogni valore (in obiettivo, vicino, lontano), con il passaggio dagli obiettivi di prima;
+- i consigli, compreso lo shake proteico;
+- la lista della spesa: quantità e confezioni, pasti in cui si mangia («e altri N»), reparti modificabili e ordine
+  ricordato, righe cancellate e «Annulla», righe spuntate che si cancellano dopo 48 ore;
+- le modifiche non retroattive: i pasti mangiati e i giorni passati tengono i valori di allora;
+- le unità di misura (grammi, millilitri, pezzi), la ricerca tollerante e la lettura del testo dell'etichetta;
+- la regola dei nomi «Nome alimento (Marca)».
 
-`test-piano.js` prova anche le 5 sezioni della spesa con l'ordine ricordato e i consigli, compreso lo shake proteico.
+`test-archivio.js` prova l'unione delle modifiche, con le stesse regole che usa l'app, e la sincronizzazione con un finto
+GitHub in memoria: primo collegamento, telefono nuovo, modifiche da due dispositivi, conflitti, invii incrociati, token
+rifiutato, troppe richieste, ripristino da copia, repository vuoto, file rovinato sul telefono o su GitHub, LEGGIMI da
+aggiornare, numero di chiamate a GitHub, dati arrivati mentre un pannello è aperto, rete che si blocca a metà risposta,
+GitHub giù, telefono senza connessione, memoria piena prima di una scelta, file cancellato su GitHub.
 
 `test-testi.js` controlla che nel codice non ci siano emoji e che ogni icona usata sia presente in `icone.js`.
-
-Alla fine ogni file scrive quante prove sono riuscite.
 
 ## Prova nel browser
 
@@ -46,10 +52,16 @@ localStorage.setItem('wm1:api-prova', location.origin + '/finto-github')
 poi ricarica e, nelle Impostazioni, usa il token di prova `token-di-prova`. L'app usa il finto GitHub solo su localhost
 o 127.0.0.1: sul sito pubblicato parla sempre con il vero GitHub.
 
-Comandi del finto GitHub (POST), utili durante le prove:
+Prima di ricaricare dopo una modifica al codice, togli il service worker (Strumenti per sviluppatori → Application →
+Service workers → Unregister), altrimenti può arrivare la copia vecchia dei file.
 
-- `/finto-github/_prova/reset`: repository con il solo README
+Comandi del finto GitHub, utili durante le prove:
+
+- `/finto-github/_prova/reset`: repository con il solo README (`reset?readme=0`: repository vuoto)
 - `/finto-github/_prova/token?ok=0`: rifiuta il token (`ok=1` per riaccettarlo)
 - `/finto-github/_prova/limite?n=1`: risponde "troppe richieste"
-- `/finto-github/_prova/scrivi`: modifica dei file come da un altro dispositivo, con corpo `{"files": {"percorso": "testo"}, "message": "..."}`
-- `/finto-github/_prova/stato` (GET): file e commit attuali
+- `/finto-github/_prova/ritardo?ms=500`: risponde in ritardo
+- `/finto-github/_prova/giu?on=1`: non risponde più (`on=0` per tornare normale)
+- `/finto-github/_prova/scrivi` (POST): modifica dei file come da un altro dispositivo, con corpo
+  `{"files": {"percorso": "testo"}, "message": "..."}` (testo `null` per cancellare un file)
+- `/finto-github/_prova/stato`: file e commit attuali

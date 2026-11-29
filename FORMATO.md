@@ -65,7 +65,7 @@ Per un alimento che non c'è, ricava i valori per 100 g dalla foto della tabella
    - `reparto`;
    - `foto`;
    - `unita`, facoltativa: `"ml"` per i liquidi, oppure, per gli alimenti che si contano a pezzi,
-     `{"singolare": "uovo", "plurale": "uova", "peso_g": 55}` con il peso di un pezzo. Senza `unita` l'alimento è in grammi.
+     `{"singolare": "uovo", "plurale": "uova", "peso_g": 55}` con il peso di un pezzo. Senza `unita` (o con `"g"`) l'alimento è in grammi.
      L'app mostra le quantità in quell'unità («2 uova»), ma **nei pasti le quantità restano sempre in `grammi`**:
      per due uova da 55 g scrivi `"grammi": 110`. Per un alimento in ml, `grammi` vale come millilitri.
    
@@ -81,6 +81,7 @@ Per un alimento che non c'è, ricava i valori per 100 g dalla foto della tabella
     
     Questi due siti permettono all'app di salvare la foto nei dati. Con altri siti la foto si vede solo con la rete, se si vede.
 12. **Le preparazioni** dicono quando cucinare (`data`), cosa (`piatti[].nome`), con quali alimenti (`alimenti`, i nomi) e per quali pasti (`per`).
+    - `titolo` è facoltativo: un nome breve per la sessione, per esempio `"Domenica pomeriggio"`.
     - `per` è un elenco di `{"data", "pasto"}`.
     - Le quantità non servono: l'app le calcola dai pasti, sia il totale da cucinare sia quanto mettere in ogni schiscetta.
 13. **I macro li calcola l'app** dall'anagrafica. Non scrivere i totali dei pasti o dei giorni.
