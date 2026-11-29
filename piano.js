@@ -155,7 +155,11 @@ const maiuscola = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 function proponiNome(nome, marche) {
   const n0 = pulisciSpazi(String(nome || ''));
   if (!n0) return n0;
-  const lista = (Array.isArray(marche) ? marche : MARCHE).slice().sort((a, b) => b.length - a.length);
+  /* prima le marche dell'elenco, poi quelle imparate dalle parentesi dell'anagrafica: «Pane (integrale)» non fa diventare
+     «integrale» una marca più forte di Barilla */
+  const lunghe = (l) => l.slice().sort((a, b) => b.length - a.length);
+  const tutte = Array.isArray(marche) ? marche : MARCHE;
+  const lista = lunghe(tutte.filter((x) => MARCHE.includes(x))).concat(lunghe(tutte.filter((x) => !MARCHE.includes(x))));
   const fine = n0.match(/^(.*\S)\s*\(([^()]+)\)$/);
   if (fine) return maiuscola(pulisciSpazi(fine[1])) + ' (' + (lista.find((x) => normalizza(x) === normalizza(fine[2])) || fine[2].trim()) + ')';
   const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -294,6 +298,15 @@ function giornoVuoto(tipo) {
   for (const p of PASTI) pasti[p.id] = { nome: p.nome, ora: p.ora, mangiato: false, alimenti: {} };
   return { tipo: tipo || 'riposo', serata_impegnata: false, pasti };
 }
+/* regole di unione dei file delle giornate, usate dall'app e dalle prove: un alimento in un pasto, un'alternativa e la stima
+   di un pasto libero si confrontano interi; per una giornata che manca nella base si usa la giornata vuota, uguale su ogni telefono */
+function regoleUnione(path) {
+  if (!/^giornate\//.test(path)) return null;
+  return {
+    atomic: (x) => (x.length === 6 && x[2] === 'pasti' && (x[4] === 'alimenti' || x[4] === 'alternative')) || (x.length === 5 && x[2] === 'pasti' && x[4] === 'stima'),
+    baseFor: (x) => (x.length === 2 && x[0] === 'giornate' && /^\d{4}-\d{2}-\d{2}$/.test(x[1]) ? giornoVuoto() : undefined),
+  };
+}
 function haContenuto(day) {
   if (!isObj(day) || !isObj(day.pasti)) return false;
   return Object.values(day.pasti).some((m) => isObj(m) && (m.libero || m.mangiato || vociDi(m).length > 0));
@@ -387,7 +400,11 @@ function analizza(testo, ctx) {
   /* un alimento nuovo potrebbe essere già in anagrafica */
   const perCodice = (c) => Object.keys(anag).find((id) => isObj(anag[id]) && anag[id].codice_a_barre && String(anag[id].codice_a_barre) === c);
   /* il nome di adesso o uno dei nomi precedenti: un piano scritto prima di rinominare l'alimento lo ritrova */
-  const perNome = (s) => { const k = chiaveNome(s); return Object.keys(anag).find((id) => isObj(anag[id]) && nomiDi(anag[id]).some((x) => chiaveNome(x) === k)); };
+  /* prima i nomi di adesso: un nome precedente non vince mai sul nome attuale di un altro alimento */
+  const perNome = (s) => {
+    const k = chiaveNome(s); const ids = Object.keys(anag).filter((id) => isObj(anag[id]));
+    return ids.find((id) => typeof anag[id].nome === 'string' && chiaveNome(anag[id].nome) === k) || ids.find((id) => nomiDi(anag[id]).some((x) => chiaveNome(x) === k));
+  };
   for (const n of A.nuovi) {
     let id;
     if (n.codice && (id = perCodice(n.codice))) n.esito = { tipo: 'codice', id };
@@ -1175,7 +1192,7 @@ const Piano = {
   FORMATO, VERSIONE, MACRO, NOMI_MACRO, PASTI, ID_PASTI, REPARTI, BANCO, VICINO, OBIETTIVI_INIZIALI,
   normalizza, chiaveNome, somiglianza, piuSimile, idDaNome, dataValida, spostaData, dateTra, quantita,
   MARCHE, marcheNote, proponiNome, nomiDi, valori, zero, somma, perGrammi, vociDi, alimentoVoce, valoriUguali, bloccaValori, sbloccaPasto, totaleVoci, totalePasto, totaleGiorno, intervalliDi, vicinoDi, valuta, lontani, descriviStato, migraObiettivi,
-  giornoVuoto, haContenuto, sostituisci, estrai, analizza, stato, costruisci, calcolaPreparazioni,
+  giornoVuoto, regoleUnione, haContenuto, sostituisci, estrai, analizza, stato, costruisci, calcolaPreparazioni,
   repartoDi, repartiValidi, impostaReparti, repartiInUso, rinominaReparto, eliminaReparto, aggiungiReparto, migraAlimenti, righeSpesa, titoloSpesa, quandoSpesa, vistaRiga,
   unitaDi, unitaValida, quantitaDi, quantitaParti, siglaUnita, passoDi, inUnita, daUnita, cerca, leggiEtichetta, pulisciSpesa, DURATA_SPUNTA, chiaveRiga, migraSpesa, sezioneDi, vistaSpesa, ordinaSpesa, aggiornaSpesa, aggiungiRiga, togliRighe, rimettiRighe,
   eShake, consigli,
