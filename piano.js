@@ -88,7 +88,7 @@ function quantita(g) {
 /* il nome e i nomi precedenti di un alimento (quelli di prima di una revisione) */
 const nomiDi = (a) => [a.nome].concat(Array.isArray(a.nomi_precedenti) ? a.nomi_precedenti : []).filter((x) => typeof x === 'string' && x.trim());
 const PAROLE_VUOTE = new Set(['di', 'del', 'della', 'dello', 'dei', 'degli', 'delle', 'al', 'alla', 'allo', 'ai', 'alle', 'con', 'in', 'da', 'per', 'il', 'la', 'lo', 'le', 'gli', 'un', 'una', 'uno']);
-const normalizza = (s) => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const normalizza = (s) => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const parole = (s) => normalizza(s).split(' ').filter((w) => w && (w.length > 1 || /\d/.test(w)) && !PAROLE_VUOTE.has(w));
 /* due nomi sono «lo stesso nome» se hanno le stesse parole, senza maiuscole, accenti, punteggiatura e articoli */
 const chiaveNome = (s) => parole(s).join(' ') || normalizza(s);
@@ -1188,13 +1188,14 @@ function consigli(day, ctx) {
   return { mosse, prima, dopo: valuta(r.tot, iv, vic), bloccati, tuttiBloccati: pasti.length > 0 && bloccati === pasti.length, shake };
 }
 
+/* quello che usano l'app e le prove */
 const Piano = {
-  FORMATO, VERSIONE, MACRO, NOMI_MACRO, PASTI, ID_PASTI, REPARTI, BANCO, VICINO, OBIETTIVI_INIZIALI,
-  normalizza, chiaveNome, somiglianza, piuSimile, idDaNome, dataValida, spostaData, dateTra, quantita,
-  MARCHE, marcheNote, proponiNome, nomiDi, valori, zero, somma, perGrammi, vociDi, alimentoVoce, valoriUguali, bloccaValori, sbloccaPasto, totaleVoci, totalePasto, totaleGiorno, intervalliDi, vicinoDi, valuta, lontani, descriviStato, migraObiettivi,
+  MACRO, NOMI_MACRO, PASTI, ID_PASTI, REPARTI, BANCO, VICINO, OBIETTIVI_INIZIALI,
+  chiaveNome, idDaNome, dateTra, quantita,
+  MARCHE, marcheNote, proponiNome, valori, zero, perGrammi, vociDi, alimentoVoce, valoriUguali, bloccaValori, sbloccaPasto, totaleVoci, totalePasto, totaleGiorno, intervalliDi, vicinoDi, valuta, lontani, descriviStato, migraObiettivi,
   giornoVuoto, regoleUnione, haContenuto, sostituisci, estrai, analizza, stato, costruisci, calcolaPreparazioni,
   repartoDi, repartiValidi, impostaReparti, repartiInUso, rinominaReparto, eliminaReparto, aggiungiReparto, migraAlimenti, righeSpesa, titoloSpesa, quandoSpesa, vistaRiga,
-  unitaDi, unitaValida, quantitaDi, quantitaParti, siglaUnita, passoDi, inUnita, daUnita, cerca, leggiEtichetta, pulisciSpesa, DURATA_SPUNTA, chiaveRiga, migraSpesa, sezioneDi, vistaSpesa, ordinaSpesa, aggiornaSpesa, aggiungiRiga, togliRighe, rimettiRighe,
+  unitaDi, unitaValida, quantitaDi, quantitaParti, siglaUnita, passoDi, inUnita, daUnita, cerca, leggiEtichetta, pulisciSpesa, migraSpesa, sezioneDi, vistaSpesa, ordinaSpesa, aggiornaSpesa, aggiungiRiga, togliRighe, rimettiRighe,
   eShake, consigli,
 };
 root.Piano = Piano;

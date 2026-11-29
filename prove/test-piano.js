@@ -404,7 +404,7 @@ prova('rinominare ed eliminare un reparto: alimenti e righe seguono, «Altro» n
   const r = P.rinominaReparto(fa, sp, 'Frutta e verdura', 'Ortofrutta');
   assert.deepStrictEqual(r.alimenti.reparti, ['Ortofrutta', 'Pesce', 'Altro']); assert.strictEqual(r.alimenti.alimenti.mela.reparto, 'Ortofrutta');
   assert.deepStrictEqual(r.spesa.posti.Ortofrutta, ['c:mela']);
-  assert.throws(() => P.rinominaReparto(fa, sp, 'Altro', 'Varie')); assert.throws(() => P.rinominaReparto(fa, sp, 'Pesce', 'ortofrutta '.toUpperCase().replace('ORTOFRUTTA', 'frutta e verdura')));
+  assert.throws(() => P.rinominaReparto(fa, sp, 'Altro', 'Varie')); assert.throws(() => P.rinominaReparto(fa, sp, 'Pesce', 'frutta e verdura '));
   const e = P.eliminaReparto(r.alimenti, r.spesa, 'Pesce');
   assert.deepStrictEqual(e.alimenti.reparti, ['Ortofrutta', 'Altro']); assert.strictEqual(e.alimenti.alimenti.orata.reparto, 'Altro'); assert.strictEqual(e.spostati, 1);
   assert.deepStrictEqual(e.spesa.posti.Altro, ['r:m2', 'c:orata', 'r:m1']); assert.strictEqual(e.spesa.righe.m1.sezione, 'Altro');

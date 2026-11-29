@@ -577,15 +577,15 @@ function crea(o) {
     leggi, scrivi, elenco,
     config: () => { const c = cfg(); return { repo: c.repo, dispositivo: c.dispositivo, scadenza: c.scadenza, collegato: !!token() }; },
     impostaConfig, haToken: () => !!token(), verifica, collega, scollega,
-    modificato, adesso,
+    adesso,
     occupato: (b, chi) => { if (b) occupanti.add(chi || 'pannello'); else occupanti.delete(chi || 'pannello'); if (!occupato() && inAttesa) { inAttesa = false; adesso(); } },
-    stato, conflitti, risolvi, scelta: () => S.scelta, scegli,
+    stato, conflitti, risolvi, scegli,
     creaCopia, copiaAuto: () => getJ('copia-auto', null), copiaDiSicurezza: salvaCopiaAuto, controllaCopia, ripristina,
-    ferma: () => { clearTimeout(timer); clearTimeout(timerRitento); },
+    ferma: () => { clearTimeout(timer); clearTimeout(timerRitento); }, /* per le prove */
   };
 }
 
-const Archivio = { SCHEMA, TIPI, isDato, canonico, uguale, impronta, unisci, prendi, metti, crea, ErroreArchivio };
+const Archivio = { SCHEMA, canonico, uguale, impronta, unisci, crea };
 root.Archivio = Archivio;
 if (typeof module !== 'undefined' && module.exports) module.exports = Archivio;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
