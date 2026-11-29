@@ -150,6 +150,18 @@ function marcheNote(anagrafica) {
 }
 const pulisciSpazi = (t) => t.replace(/\s+/g, ' ').replace(/\s+([,.;:)])/g, '$1').replace(/\(\s+/g, '(').replace(/^[\s,;:-]+|[\s,;:-]+$/g, '').trim();
 const maiuscola = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+/* la marca come parola intera, senza contare maiuscole, accenti e parentesi intorno. Ogni espressione si prepara una volta sola */
+const RE_MARCHE = new Map();
+function reMarca(m) {
+  let re = RE_MARCHE.get(m);
+  if (!re) {
+    const esc = m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const forma = esc.replace(/[aàá]/gi, '[aàá]').replace(/[eèé]/gi, '[eèé]').replace(/[iìí]/gi, '[iìí]').replace(/[oòó]/gi, '[oòó]').replace(/[uùúü]/gi, '[uùúü]').replace(/\\ /g, '\\s+');
+    re = new RegExp('(^|[\\s,(\\-])\\(?' + forma + '\\)?(?=$|[\\s,)\\-])', 'i');
+    RE_MARCHE.set(m, re);
+  }
+  return re;
+}
 /* il nome secondo la regola «Nome alimento (Marca)»: trova la marca in qualunque punto del nome e la mette in fondo tra parentesi.
    Un nome già nella forma giusta resta com'è; senza marca riconosciuta resta il nome, con l'iniziale maiuscola */
 function proponiNome(nome, marche) {
@@ -162,12 +174,8 @@ function proponiNome(nome, marche) {
   const lista = lunghe(tutte.filter((x) => MARCHE.includes(x))).concat(lunghe(tutte.filter((x) => !MARCHE.includes(x))));
   const fine = n0.match(/^(.*\S)\s*\(([^()]+)\)$/);
   if (fine) return maiuscola(pulisciSpazi(fine[1])) + ' (' + (lista.find((x) => normalizza(x) === normalizza(fine[2])) || fine[2].trim()) + ')';
-  const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   for (const m of lista) {
-    /* la marca come parola intera, senza contare maiuscole, accenti e parentesi intorno */
-    const forma = esc(m).replace(/[aàá]/gi, '[aàá]').replace(/[eèé]/gi, '[eèé]').replace(/[iìí]/gi, '[iìí]').replace(/[oòó]/gi, '[oòó]').replace(/[uùúü]/gi, '[uùúü]').replace(/\\ /g, '\\s+');
-    const re = new RegExp('(^|[\\s,(\\-])\\(?' + forma + '\\)?(?=$|[\\s,)\\-])', 'i');
-    const t = n0.match(re);
+    const t = n0.match(reMarca(m));
     if (!t) continue;
     const resto = pulisciSpazi(n0.slice(0, t.index) + (t[1] === '(' ? '' : t[1]) + ' ' + n0.slice(t.index + t[0].length));
     if (!resto) return n0;

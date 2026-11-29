@@ -172,10 +172,12 @@ function avvisoErrore(msg) { erroreFinoA = 0; avviso(msg); erroreFinoA = Date.no
 
 /* ---------- dati in uso ---------- */
 let ANAG = {}, OB = OBIETTIVI_INIZIALI, VIC = P.VICINO, TIPI = [], USO = { conta: {}, pasto: {} };
+let versioneDati = 0, proposteRicordate = null; /* i calcoli ricordati valgono finché non cambiano anagrafica e obiettivi */
 const SCONOSCIUTO = { nome: 'Alimento sconosciuto', per_100g: {}, porzione_g: 100 };
 const cibo = (id) => ANAG[id] || SCONOSCIUTO;
 const nomeDi = (id) => (ANAG[id] ? ANAG[id].nome : 'Alimento sconosciuto');
 function deriva() {
+  versioneDati++; proposteRicordate = null;
   P.impostaReparti(db.alimenti && db.alimenti.reparti);
   ANAG = {};
   for (const [id, r] of Object.entries(db.alimenti.alimenti)) if (isObj(r) && typeof r.nome === 'string') ANAG[id] = r;
@@ -198,8 +200,8 @@ function deriva() {
    Un file senza «schema» (per esempio modificato a mano su GitHub) non è del formato vecchio e resta com'è */
 const formatoVecchio = (v) => isObj(v) && typeof v.schema === 'number' && v.schema < 2;
 let migraFallita = false;
-function migra() {
-  const vecchi = arch.elenco().filter((p) => formatoVecchio(arch.leggi(p)));
+function migra(leggi) {
+  const vecchi = arch.elenco().filter((p) => formatoVecchio(leggi(p)));
   if (!vecchi.length) return false;
   if (!arch.copiaDiSicurezza()) {
     if (!migraFallita) { migraFallita = true; setTimeout(() => avvisoErrore('Ci sono dati del formato di prima, ma la memoria è piena: non li tocco finché non riesco a farne una copia.'), 300); }
@@ -210,22 +212,26 @@ function migra() {
     else if (p === 'obiettivi.json') salvaFile(p, clona(OBIETTIVI_INIZIALI), 'si riparte da zero');
     else if (/^giornate\//.test(p)) salvaFile(p, { schema: 2, giornate: {} }, 'si riparte da zero');
     else if (p === 'spesa.json') salvaFile(p, { schema: 2, righe: {} }, 'si riparte da zero');
-    else { const v = arch.leggi(p); v.schema = 2; salvaFile(p, v); }
+    else { const v = leggi(p); v.schema = 2; salvaFile(p, v); }
   }
   return true;
 }
 function carica() {
-  const migrato = migra();
-  let a = arch.leggi('alimenti.json');
+  /* ogni file si legge (e si trasforma da testo in dati) una volta sola */
+  const letti = new Map();
+  const leggi = (p) => { if (!letti.has(p)) letti.set(p, arch.leggi(p)); return letti.get(p); };
+  const migrato = migra(leggi);
+  if (migrato) letti.clear();
+  let a = leggi('alimenti.json');
   if (!isObj(a) || !isObj(a.alimenti)) { a = { schema: 5, reparti: P.REPARTI.slice(), alimenti: {} }; salvaFile('alimenti.json', a, 'alimenti'); }
   else {
     /* l'elenco dei reparti entra in alimenti.json: la prima volta con l'ordine che avevi dato alle sezioni della spesa */
-    const sp = arch.leggi('spesa.json');
+    const sp = leggi('spesa.json');
     const r = P.migraAlimenti(a, isObj(sp) ? sp.sezioni : null); if (r.cambiato) { a = r.alimenti; salvaFile('alimenti.json', a, 'reparti modificabili'); }
   }
   db.alimenti = a;
   P.impostaReparti(a.reparti);
-  let o = arch.leggi('obiettivi.json'); let obiettiviMigrati = null;
+  let o = leggi('obiettivi.json'); let obiettiviMigrati = null;
   if (!isObj(o) || !isObj(o.tipi)) { o = clona(OBIETTIVI_INIZIALI); salvaFile('obiettivi.json', o, 'obiettivi'); }
   else if (!(o.schema >= 3)) {
     /* obiettivi a un numero solo → intervalli: se erano ancora quelli inventati, metto quelli veri */
@@ -233,18 +239,18 @@ function carica() {
     salvaFile('obiettivi.json', o, 'obiettivi a intervalli');
   }
   db.obiettivi = o;
-  let s = arch.leggi('spesa.json');
+  let s = leggi('spesa.json');
   if (!isObj(s) || !isObj(s.righe)) { s = P.migraSpesa({}); salvaFile('spesa.json', s, 'spesa'); }
   else if (!(s.schema >= 4)) { s = P.migraSpesa(s); salvaFile('spesa.json', s, 'spesa a 5 sezioni'); }
   db.spesa = P.migraSpesa(s);
   db.mesi = {}; db.settimane = {}; db.foto = {};
   for (const p of arch.elenco()) {
     let m;
-    if ((m = p.match(/^giornate\/(\d{4}-\d{2})\.json$/))) { const v = arch.leggi(p); if (isObj(v) && isObj(v.giornate)) { nomiPasti(v); db.mesi[m[1]] = v; } }
-    else if ((m = p.match(/^settimane\/(\d{4}-\d{2}-\d{2})\.json$/))) { const v = arch.leggi(p); if (isObj(v) && v.dal) db.settimane[m[1]] = v; }
-    else if ((m = p.match(/^foto\/(.+)\.json$/))) { const v = arch.leggi(p); if (isObj(v) && typeof v.immagine === 'string' && v.immagine.startsWith('data:image/')) db.foto[m[1]] = v.immagine; }
+    if ((m = p.match(/^giornate\/(\d{4}-\d{2})\.json$/))) { const v = leggi(p); if (isObj(v) && isObj(v.giornate)) { nomiPasti(v); db.mesi[m[1]] = v; } }
+    else if ((m = p.match(/^settimane\/(\d{4}-\d{2}-\d{2})\.json$/))) { const v = leggi(p); if (isObj(v) && v.dal) db.settimane[m[1]] = v; }
+    else if ((m = p.match(/^foto\/(.+)\.json$/))) { const v = leggi(p); if (isObj(v) && typeof v.immagine === 'string' && v.immagine.startsWith('data:image/')) db.foto[m[1]] = v.immagine; }
   }
-  deriva();
+  deriva(); erroreAvvio = null;
   if (migrato) setTimeout(() => avviso('Nuova versione: si riparte da zero. Una copia dei dati di prima è in Impostazioni.'), 300);
   else if (obiettiviMigrati) setTimeout(() => avviso(obiettiviMigrati === 'nuovi' ? 'Obiettivi aggiornati: ora sono intervalli, con minimo e massimo. Li trovi in Impostazioni → Obiettivi.' : 'Ho trasformato i tuoi obiettivi in intervalli: controllali in Impostazioni → Obiettivi.'), 300);
 }
@@ -411,7 +417,10 @@ function coachKids(k) {
   const firma = JSON.stringify(day);
   let visti = consigliVisti[k];
   if (!visti || visti.firma !== firma) visti = consigliVisti[k] = { firma, escludi: [] };
-  const c = P.consigli(day, { alimenti: ANAG, intervalli: st.iv, vicino: VIC, uso: USO, escludi: visti.escludi, max: 3 });
+  /* i consigli si ricalcolano solo se cambiano la giornata, i consigli già visti o l'anagrafica */
+  const chiave = versioneDati + '|' + visti.escludi.join(',');
+  if (visti.chiave !== chiave) { visti.c = P.consigli(day, { alimenti: ANAG, intervalli: st.iv, vicino: VIC, uso: USO, escludi: visti.escludi, max: 3 }); visti.chiave = chiave; }
+  const c = visti.c;
   const lont = P.lontani(c.prima); const vic = c.prima.filter((x) => x.stato === 'vicino');
   const kids = [];
   if (lont.length) kids.push(h('p', { class: 'coach__msg' }, statoTag('lontano', 'Lontano dall’intervallo: ' + testoStati(lont) + '.')));
@@ -531,13 +540,27 @@ function controllaTestaFissa() {
   testaFissa.classList.toggle('con-extra', extra);
 }
 window.addEventListener('scroll', controllaTestaFissa, { passive: true });
+/* l'altezza delle righe scritte a mano, tutte insieme: prima tutte le scritture, poi tutte le letture,
+   così il telefono calcola la pagina una volta sola e non una per riga */
+function adattaCampi() {
+  const campi = [...document.querySelectorAll('.buy__campo')]; if (!campi.length) return;
+  for (const t of campi) t.style.height = 'auto';
+  const alt = campi.map((t) => t.scrollHeight);
+  campi.forEach((t, i) => { t.style.height = alt[i] + 'px'; });
+}
 window.addEventListener('resize', () => {
   controllaTestaFissa();
-  /* girando il telefono le righe di testo cambiano larghezza: ricalcolo l'altezza */
-  document.querySelectorAll('.buy__campo').forEach((t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; });
+  adattaCampi(); /* girando il telefono le righe di testo cambiano larghezza */
 });
+let erroreAvvio = null;
 function render() {
   const v = current();
+  /* se i dati non si sono letti, niente pagine dove scrivere: si salverebbe sopra ai dati veri */
+  if (erroreAvvio || !db.alimenti || !db.obiettivi || !db.spesa) {
+    riempi($('#view'), h('div', { class: 'card info vuoto' }, segnala(h('p', { class: 'info__t' }), 'errore', 'Non riesco a leggere i dati del telefono'),
+      h('p', { class: 'hint', text: (erroreAvvio ? erroreAvvio + '. ' : '') + 'Per non rovinarli, l’app non mostra niente finché non si leggono. Prova a chiuderla e riaprirla; se resta così, scrivimi cosa c’è scritto qui.' })));
+    return;
+  }
   /* l'importazione sta dentro Settimana: nel dock resta evidenziata Settimana */
   const voce = v === 'importa' ? 'settimana' : v;
   /* il percorso fra le pagine (Settimana → giorno) vale finché resti sul giorno */
@@ -559,6 +582,7 @@ function render() {
   else if (v === 'alimenti') riempi(view, viewAlimenti());
   else riempi(view, viewDay());
   for (const f of dopoRender) f();
+  if (v === 'spesa') adattaCampi();
   document.body.classList.toggle('in-selezione', !!spesaSelezione);
   if (y && document.documentElement.scrollHeight > y) window.scrollTo(0, y);
   preparaTestaFissa();
@@ -1529,7 +1553,6 @@ function campoRigaTua(id, testo) {
   const inFondo = () => { try { const n = input.value.length; if (input.selectionStart !== n || input.selectionEnd !== n) input.setSelectionRange(n, n); } catch (e) { /* niente */ } };
   const adatta = () => { if (!input.isConnected) return; input.style.height = 'auto'; input.style.height = input.scrollHeight + 'px'; };
   input.addEventListener('input', () => { if (/\n/.test(input.value)) input.value = input.value.replace(/\s*\n+\s*/g, ' '); adatta(); });
-  dopoRender.push(adatta);
   let t0 = 0; let annulla = false;
   input.addEventListener('focus', () => { t0 = Date.now(); annulla = false; arch.occupato(true, 'campo'); inFondo(); setTimeout(inFondo, 0); });
   /* il tocco mette il cursore dove cade il dito, dopo il fuoco: lo riporto in fondo subito dopo il tocco che ha aperto la riga */
@@ -1661,10 +1684,11 @@ function applicaOrdine(lista) {
   const primaSpesa = clona(db.spesa);
   const disposizione = [...lista.querySelectorAll('.sez')].map((x) => ({ sezione: x.dataset.sez, chiavi: [...x.querySelectorAll('[data-riga]')].map((b) => b.dataset.riga) }));
   const r = P.ordinaSpesa(db.spesa, disposizione, ANAG);
+  const cambiato = JSON.stringify(r.spesa) !== JSON.stringify(primaSpesa);
   db.spesa = r.spesa;
   const primaReparti = {};
   for (const { cibo: c, sezione } of r.alimentiSpostati) if (isObj(db.alimenti.alimenti[c])) { primaReparti[c] = db.alimenti.alimenti[c].reparto; db.alimenti.alimenti[c].reparto = sezione; }
-  salvaSpesa('spesa: ordine');
+  if (cambiato) salvaSpesa('spesa: ordine');
   if (r.alimentiSpostati.length) {
     salvaAlimenti('reparto: ' + r.alimentiSpostati.map((x) => nomeDi(x.cibo)).join(', ')); deriva();
     const x = r.alimentiSpostati[0];
@@ -1843,10 +1867,14 @@ function viewAlimenti() {
   return root;
 }
 /* le proposte: [{id, prima, dopo}] per gli alimenti il cui nome cambierebbe con la regola */
+/* calcolate una volta per versione dei dati: Alimenti si ridisegna spesso */
 function proposteNomi() {
-  const marche = P.marcheNote(ANAG);
-  return Object.keys(ANAG).map((id) => ({ id, prima: ANAG[id].nome, dopo: P.proponiNome(ANAG[id].nome, marche) }))
-    .filter((x) => x.dopo && x.dopo !== x.prima).sort((a, b) => a.prima.localeCompare(b.prima, 'it'));
+  if (!proposteRicordate) {
+    const marche = P.marcheNote(ANAG);
+    proposteRicordate = Object.keys(ANAG).map((id) => ({ id, prima: ANAG[id].nome, dopo: P.proponiNome(ANAG[id].nome, marche) }))
+      .filter((x) => x.dopo && x.dopo !== x.prima).sort((a, b) => a.prima.localeCompare(b.prima, 'it'));
+  }
+  return proposteRicordate.map((x) => Object.assign({}, x));
 }
 /* il nome vecchio resta tra i nomi precedenti: un piano scritto prima lo ritrova */
 function conNomePrecedente(a, vecchio, nuovo) {
@@ -2707,7 +2735,7 @@ window.addEventListener('storage', (e) => {
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
-carica();
+try { carica(); } catch (e) { erroreAvvio = (e && e.message) || 'errore sconosciuto'; }
 render();
 if (!memoriaVera) avvisoErrore('Il telefono non lascia salvare l’app (memoria piena o dati dei siti bloccati): quello che scrivi resta solo finché l’app è aperta.');
 arch.adesso();
