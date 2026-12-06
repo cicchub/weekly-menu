@@ -1305,11 +1305,13 @@ function openAdd(mealId, sostituisci) {
           setTimeout(() => { riempi(piu, icon('plus')); piu.classList.remove('piu--fatto'); piu.setAttribute('aria-label', 'Aggiungi «' + f.nome + '», ' + qt); }, 1200);
         });
         return h('div', { class: 'pick pick--add' }, thumb(id), h('span', null, f.nome, h('small', { text: 'Porzione abituale: ' + qt + ' · ' + fmt0(scale(id, porz).kcal) + ' kcal' })), piu);
-      }) : h('p', { class: 'empty empty--0', text: 'Nessun alimento trovato.' })),
-      h('div', { class: 'acts' }, h('button', { type: 'button', class: 'textbtn textbtn--sm', 'data-k': 'add-crea', onclick: () => creaENelPasto(q) }, q ? 'Crea «' + q + '»' : '+ Nuovo alimento')));
+      }) : h('p', { class: 'empty empty--0', text: 'Nessun alimento trovato.' })));
+      /* il pulsante per creare sta in alto, subito sotto la ricerca: con il testo cercato diventa «Crea «…»» */
+      riempi(creaBox, h('button', { type: 'button', class: 'textbtn textbtn--sm', 'data-k': 'add-crea', onclick: () => creaENelPasto(q) }, q ? 'Crea «' + q + '»' : '+ Nuovo alimento'));
     };
+    const creaBox = h('div', { class: 'acts acts--crea' });
     input.addEventListener('input', draw);
-    aggiungi(body, input, h('p', { class: 'hint', text: 'Tocca + per aggiungere la porzione abituale. La quantità la correggi poi nella giornata.' }), listBox);
+    aggiungi(body, input, creaBox, h('p', { class: 'hint', text: 'Tocca + per aggiungere la porzione abituale. La quantità la correggi poi nella giornata.' }), listBox);
     draw();
   }, 'modifica', { sostituisci: !!sostituisci });
 }
