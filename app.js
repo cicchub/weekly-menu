@@ -1419,7 +1419,7 @@ function riepilogo(I) {
   /* la settimana, giorno per giorno: calorie del piano contro l'obiettivo */
   if (A.giorni.length) {
     const anag = C ? Object.assign({}, ANAG, C.alimentiNuovi) : null;
-    aggiungi(out, h('p', { class: 'sub', text: A.date.length === 1 ? 'Il giorno del piano' : 'I ' + A.date.length + ' giorni del piano' }), h('div', { class: 'card' }, A.giorni.map((g) => {
+    aggiungi(out, h('p', { class: 'sub', text: A.date.length === 1 ? 'Il giorno del piano' : 'Giorni del piano: ' + A.date.length }), h('div', { class: 'card' }, A.giorni.map((g) => {
       const t = TIPI.find((x) => x.id === g.tipo);
       let dett = null;
       if (C && C.giorni[g.data]) {
@@ -1457,7 +1457,7 @@ function riepilogo(I) {
     const btn = h('button', { type: 'button', class: 'pill pill--wide', 'data-k': 'imp-salva', disabled: I.lavoro || (pieni.length && I.sostituisci !== true) ? true : null, onclick: () => salvaPiano(I) }, I.lavoro ? 'Salvo…' : pieni.length ? (pieni.length === 1 ? 'Sostituisci quel giorno e salva' : 'Sostituisci quei giorni e salva') : 'Salva il piano');
     if (pieni.length) aggiungi(out, h('div', { class: 'card info' },
       h('p', { class: 'info__t', text: (pieni.length === 1 ? 'Un giorno del piano ha' : pieni.length + ' giorni del piano hanno') + ' già dei pasti' }),
-      h('p', { class: 'hint', text: (pieni.length === 1 ? 'È ' : 'Sono ') + andJoin(pieni.map(giornoCorto)) + '. Vuoi ' + (pieni.length === 1 ? 'sostituirlo' : 'sostituirli') + ' con il piano nuovo? Cambiano solo ' + (pieni.length === 1 ? 'quel giorno' : 'quei giorni') + '; i pasti già segnati come mangiati restano com’erano.' }),
+      h('p', { class: 'hint', text: (pieni.length === 1 ? 'È ' : 'Sono ') + andJoin(pieni.map((d) => lc(weekdayName(d)) + ' ' + dateOf(d).getDate())) + '. Vuoi ' + (pieni.length === 1 ? 'sostituirlo' : 'sostituirli') + ' con il piano nuovo? Cambiano solo ' + (pieni.length === 1 ? 'quel giorno' : 'quei giorni') + '; i pasti già segnati come mangiati restano com’erano.' }),
       h('div', { class: 'conf__v' },
         h('button', { type: 'button', class: 'pill pill--plain', 'aria-pressed': String(I.sostituisci === true), onclick: () => { I.sostituisci = true; render(); } }, 'Sì, sostituisci'),
         h('button', { type: 'button', class: 'pill pill--plain', 'aria-pressed': String(I.sostituisci === false), onclick: () => { I.sostituisci = false; render(); } }, 'No, lascia stare'))));
