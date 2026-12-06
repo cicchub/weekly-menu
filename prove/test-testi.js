@@ -1,4 +1,5 @@
-/* Prove sui testi del codice: niente emoji da nessuna parte (al loro posto le icone di icone.js).
+/* Prove sui testi del codice: niente emoji da nessuna parte (al loro posto le icone di icone.js) e i macro sempre
+   nell'ordine delle etichette.
    Uso, dalla cartella del repository: node prove/test-testi.js */
 'use strict';
 const fs = require('fs');
@@ -19,5 +20,28 @@ const usate = new Set([...app.matchAll(/icon\('([a-z0-9-]+)'/g)].map((m) => m[1]
   .concat([...app.matchAll(/ico: '([a-z0-9-]+)'/g)].map((m) => m[1])).concat([...app.matchAll(/: '([a-z0-9-]+)'/g)].map((m) => m[1]).filter((n) => icone.includes('"' + n + '":'))));
 const alias = { chev: 1, back: 1, swap: 1, gear: 1 };
 for (const n of usate) if (!alias[n] && !icone.includes('"' + n + '":')) { ko++; console.log('  NO   icona «' + n + '» usata ma non presente in icone.js'); }
-console.log(ko ? '\n' + ko + ' problemi' : '  ok   nessuna emoji; ' + usate.size + ' icone usate, tutte presenti in icone.js\n\n1 prove riuscite, 0 fallite');
+const koEmoji = ko;
+if (!ko) console.log('  ok   nessuna emoji; ' + usate.size + ' icone usate, tutte presenti in icone.js');
+
+/* l'ordine dei macro è quello delle etichette: calorie, grassi, carboidrati, fibre, proteine. In ogni riga del codice, dei
+   documenti e delle prove che ne nomina almeno tre, devono comparire in quest'ordine (conta la prima volta che compare ognuno) */
+const ORDINE = ['kcal', 'grassi', 'carboidrati', 'fibre', 'proteine'];
+const MACRO_RE = /\b(kcal|calorie|grassi|carboidrati|fibre|proteine)\b/gi;
+const P = require(path.join(radice, 'piano.js'));
+if (JSON.stringify(P.MACRO) !== JSON.stringify(ORDINE)) { ko++; console.log('  NO   piano.js: MACRO è ' + P.MACRO.join(', ')); }
+if (JSON.stringify(Object.keys(P.NOMI_MACRO)) !== JSON.stringify(ORDINE)) { ko++; console.log('  NO   piano.js: NOMI_MACRO non è nell’ordine delle etichette'); }
+const chiaviApp = [...fs.readFileSync(path.join(radice, 'app.js'), 'utf8').split('const MK =')[0].split('const MACROS = [')[1].matchAll(/key: '([a-z]+)'/g)].map((m) => m[1]);
+if (JSON.stringify(chiaviApp) !== JSON.stringify(ORDINE)) { ko++; console.log('  NO   app.js: MACROS è ' + chiaviApp.join(', ')); }
+for (const f of ['index.html', 'app.js', 'piano.js', 'archivio.js', 'FORMATO.md', 'README.md', 'prove/LEGGIMI.md', 'prove/test-piano.js', 'prove/test-archivio.js', 'prove/finto-github.js']) {
+  fs.readFileSync(path.join(radice, f), 'utf8').split('\n').forEach((riga, i) => {
+    const visti = [];
+    for (const m of riga.matchAll(MACRO_RE)) { const k = m[1].toLowerCase() === 'calorie' ? 'kcal' : m[1].toLowerCase(); if (!visti.includes(k)) visti.push(k); }
+    if (visti.length < 3) return;
+    const pos = visti.map((k) => ORDINE.indexOf(k));
+    if (pos.some((x, j) => j && x < pos[j - 1])) { ko++; console.log('  NO   ' + f + ':' + (i + 1) + ' macro nell’ordine vecchio: ' + visti.join(', ')); }
+  });
+}
+if (ko === koEmoji) console.log('  ok   macro sempre nell’ordine delle etichette: calorie, grassi, carboidrati, fibre, proteine');
+const prove = 2; const fallite = (koEmoji ? 1 : 0) + (ko > koEmoji ? 1 : 0);
+console.log('\n' + (prove - fallite) + ' prove riuscite, ' + fallite + ' fallite');
 process.exit(ko ? 1 : 0);

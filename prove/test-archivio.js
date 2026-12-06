@@ -78,7 +78,7 @@ const G = 'giornate/2026-11.json';
   });
   await prova('regole vere: alternativa e stima del pasto libero si confrontano intere', () => {
     const b = file(giorno({}, {})); b.giornate['2026-11-14'].pasti.colazione.alternative = { v1: { alimenti: { x: { cibo: 'pane', g: 50 } } } };
-    b.giornate['2026-11-14'].pasti.colazione.stima = { kcal: 500, proteine: 20, carboidrati: 60, grassi: 15, fibre: 3 };
+    b.giornate['2026-11-14'].pasti.colazione.stima = { kcal: 500, grassi: 15, carboidrati: 60, fibre: 3, proteine: 20 };
     const l = clona(b); const r = clona(b); const dl = l.giornate['2026-11-14'].pasti.colazione; const dr = r.giornate['2026-11-14'].pasti.colazione;
     dl.alternative.v1.alimenti.x.g = 60; dr.alternative.v1.alimenti.y = { cibo: 'miele', g: 10 };
     dl.stima.kcal = 600; dr.stima.proteine = 30;

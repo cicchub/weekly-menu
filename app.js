@@ -8,10 +8,10 @@ const P = window.Piano;
 /* ---------- costanti ---------- */
 const MACROS = [
   { key: 'kcal', name: 'Calorie', short: 'kcal', unit: ' kcal', col: 'var(--m-kcal)' },
-  { key: 'proteine', name: 'Proteine', short: 'Prot.', unit: ' g', col: 'var(--m-p)' },
-  { key: 'carboidrati', name: 'Carboidrati', short: 'Carb.', unit: ' g', col: 'var(--m-c)' },
   { key: 'grassi', name: 'Grassi', short: 'Grassi', unit: ' g', col: 'var(--m-g)' },
+  { key: 'carboidrati', name: 'Carboidrati', short: 'Carb.', unit: ' g', col: 'var(--m-c)' },
   { key: 'fibre', name: 'Fibre', short: 'Fibre', unit: ' g', col: 'var(--m-f)' },
+  { key: 'proteine', name: 'Proteine', short: 'Prot.', unit: ' g', col: 'var(--m-p)' },
 ];
 const MK = Object.fromEntries(MACROS.map((m) => [m.key, m]));
 const ICO_PASTO = { colazione: 'coffee', spuntino_mattina: 'apple', pranzo: 'utensils', spuntino_pomeriggio: 'apple', cena: 'moon' };
@@ -149,6 +149,8 @@ let durataAvviso = 5000;
   a.addEventListener('click', (ev) => { if (trascinato) { trascinato = false; ev.stopPropagation(); ev.preventDefault(); } }, true);
 })();
 /* il nome del macro, sempre scritto, con il suo colore accanto */
+/* i valori per 100 g in una riga, nell'ordine di MACROS: «120 kcal, grassi 2 g, carboidrati 14 g…»; senza = chiavi da lasciare fuori */
+const testoMacro = (v, sep, senza) => MACROS.filter((x) => !(senza || []).includes(x.key)).map((x) => (x.key === 'kcal' ? fmt0(v.kcal) + ' kcal' : lc(x.name) + ' ' + fmt1(v[x.key]) + ' g')).join(sep);
 const macroTag = (m, text) => h('span', { class: 'mt', style: '--mc:' + m.col }, h('i', { 'aria-hidden': 'true' }), text || m.name);
 
 /* ---------- date (sempre locali, mai in UTC) ---------- */
@@ -753,7 +755,7 @@ function viewDay() {
   const track = h('div', { class: 'car__track', id: 'car' }, MACROS.map((m, i) => schedaMacro(m, st.val[i], st.pieno)));
   const dots = h('div', { class: 'dots' }, MACROS.map((m, i) => h('button', { type: 'button', class: 'dot', style: '--mc:' + m.col, 'aria-label': 'Mostra ' + m.name, 'aria-current': String(i === state.card),
     onclick: () => { track.scrollTo({ left: i * track.clientWidth, behavior: 'smooth' }); } })));
-  const car = h('section', { class: 'car', 'aria-label': 'Riepilogo della giornata: calorie, proteine, carboidrati, grassi e fibre' }, track, dots);
+  const car = h('section', { class: 'car', 'aria-label': 'Riepilogo della giornata: calorie, grassi, carboidrati, fibre e proteine' }, track, dots);
   let tScroll = null;
   track.addEventListener('scroll', () => {
     clearTimeout(tScroll);
@@ -1169,7 +1171,7 @@ function numeroField(valore, label, onChange) {
   return i;
 }
 /* il pasto: un controllo a segmenti sceglie il valore; per ogni alimento quel valore, e il totale del pasto */
-const SEG_PASTO = { kcal: 'Kcal', proteine: 'Prot.', carboidrati: 'Carb.', grassi: 'Grassi', fibre: 'Fibre' };
+const SEG_PASTO = { kcal: 'Kcal', grassi: 'Grassi', carboidrati: 'Carb.', fibre: 'Fibre', proteine: 'Prot.' };
 function segMacro(scelto, onPick) {
   return h('div', { class: 'seg seg--macro', role: 'radiogroup', 'aria-label': 'Valore da vedere' }, MACROS.map((x) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(scelto === x.key), 'aria-label': x.name, 'data-k': 'seg-' + x.key,
     onclick: () => onPick(x.key) }, h('i', { class: 'seg__dot', style: '--mc:' + x.col, 'aria-hidden': 'true' }), SEG_PASTO[x.key])));
@@ -1421,7 +1423,7 @@ function riepilogo(I) {
       const v = n.per_100g;
       return h('div', { class: 'nv' }, vis, h('div', { class: 'nv__t' },
         h('b', { text: n.nome }),
-        h('small', { text: gia ? 'Già in anagrafica come «' + nomeDi(idEs) + '»' + (n.esito.tipo === 'codice' ? ' (stesso codice a barre)' : '') + ': completo solo quello che manca.' : 'Per 100 g: ' + fmt0(v.kcal) + ' kcal, proteine ' + fmt1(v.proteine) + ' g, carboidrati ' + fmt1(v.carboidrati) + ' g, grassi ' + fmt1(v.grassi) + ' g, fibre ' + fmt1(v.fibre) + ' g' }),
+        h('small', { text: gia ? 'Già in anagrafica come «' + nomeDi(idEs) + '»' + (n.esito.tipo === 'codice' ? ' (stesso codice a barre)' : '') + ': completo solo quello che manca.' : 'Per 100 g: ' + testoMacro(v, ', ') }),
         gia ? null : h('small', { text: 'Porzione ' + fmt0(n.porzione_g) + ' g' + (n.confezione_g ? ' · confezione ' + fmt0(n.confezione_g) + ' g' : '') + ' · ' + (n.reparto || 'Altro') + (n.codice ? ' · codice ' + n.codice : '') }),
         n.foto ? h('small', { text: STATO_FOTO[(I.foto[n.foto] || {}).stato] || '' }) : null));
     })));
@@ -1901,7 +1903,7 @@ function viewAlimenti() {
     riempi(lista, ...(vis.length ? vis.map((id) => {
       const v = P.valori(ANAG[id]); const ml = P.unitaDi(ANAG[id]).tipo === 'ml';
       return h('button', { type: 'button', class: 'pick alim', onclick: () => openAlimento(id) }, thumb(id),
-        h('span', null, ANAG[id].nome, h('small', { text: fmt0(v.kcal) + ' kcal · proteine ' + fmt1(v.proteine) + ' g · carboidrati ' + fmt1(v.carboidrati) + ' g · grassi ' + fmt1(v.grassi) + ' g, per 100 ' + (ml ? 'ml' : 'g') })),
+        h('span', null, ANAG[id].nome, h('small', { text: testoMacro(v, ' · ', ['fibre']) + ', per 100 ' + (ml ? 'ml' : 'g') })),
         h('span', { class: 'alim__r', text: P.repartoDi(ANAG[id].reparto) }));
     }) : [h('p', { class: 'empty empty--0', text: 'Nessun alimento trovato.' })]));
   };
@@ -2159,7 +2161,7 @@ async function leggiFotoEtichetta(file, progresso) {
     return { testo: data.text || '', dubbi };
   } finally { worker.terminate(); img.width = 0; img.height = 0; /* libera la memoria della foto grande */ }
 }
-const VALORI_LETTI = { kcal: 'calorie', proteine: 'proteine', carboidrati: 'carboidrati', grassi: 'grassi', fibre: 'fibre' };
+const VALORI_LETTI = P.NOMI_MACRO;
 
 /* il pannello dell'alimento, uguale ovunque: la foto in alto (toccandola si aggiunge o si cambia), la quantità se viene
    da un pasto, cosa comprare se viene dalla spesa, e la scheda in anagrafica, già modificabile.

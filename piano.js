@@ -7,8 +7,9 @@
 
 const FORMATO = 'weekly-menu-piano';
 const VERSIONE = 1;
-const MACRO = ['kcal', 'proteine', 'carboidrati', 'grassi', 'fibre'];
-const NOMI_MACRO = { kcal: 'calorie', proteine: 'proteine', carboidrati: 'carboidrati', grassi: 'grassi', fibre: 'fibre' };
+/* l'ordine dei valori è quello delle etichette: calorie, grassi, carboidrati, fibre, proteine. Vale ovunque */
+const MACRO = ['kcal', 'grassi', 'carboidrati', 'fibre', 'proteine'];
+const NOMI_MACRO = { kcal: 'calorie', grassi: 'grassi', carboidrati: 'carboidrati', fibre: 'fibre', proteine: 'proteine' };
 const PASTI = [
   { id: 'colazione', nome: 'Colazione', ora: '08:00' },
   { id: 'spuntino_mattina', nome: 'Spuntino della mattina', ora: '10:30' },
@@ -51,18 +52,18 @@ const R = (min, max) => ({ min, max });
    Quelli di chi usa l'app sono in obiettivi.json, nel repository privato dei dati, non qui */
 const OBIETTIVI_INIZIALI = {
   schema: 3,
-  spiegazione: 'Per ogni tipo di giornata, kcal e grammi di proteine, carboidrati, grassi e fibre come intervallo, con min e max. Dentro l’intervallo un valore è «in obiettivo». Fuori di poco è «vicino» e va bene così: fino a vicino.kcal_percento per cento per le calorie e a vicino.macro_percento per cento per i macro, calcolati sul limite superato. Oltre è «lontano».',
+  spiegazione: 'Per ogni tipo di giornata, kcal e grammi di grassi, carboidrati, fibre e proteine come intervallo, con min e max. Dentro l’intervallo un valore è «in obiettivo». Fuori di poco è «vicino» e va bene così: fino a vicino.kcal_percento per cento per le calorie e a vicino.macro_percento per cento per i macro, calcolati sul limite superato. Oltre è «lontano».',
   tipi: {
-    riposo: { nome: 'Riposo', kcal: R(2000, 2200), proteine: R(100, 120), carboidrati: R(230, 260), grassi: R(60, 75), fibre: R(25, 35) },
-    palestra: { nome: 'Palestra', kcal: R(2200, 2400), proteine: R(100, 120), carboidrati: R(270, 300), grassi: R(60, 75), fibre: R(25, 35) },
+    riposo: { nome: 'Riposo', kcal: R(2000, 2200), grassi: R(60, 75), carboidrati: R(230, 260), fibre: R(25, 35), proteine: R(100, 120) },
+    palestra: { nome: 'Palestra', kcal: R(2200, 2400), grassi: R(60, 75), carboidrati: R(270, 300), fibre: R(25, 35), proteine: R(100, 120) },
   },
   vicino: VICINO,
 };
 /* i valori di partenza inventati della versione 2: se sono ancora questi, si sostituiscono con quelli di partenza */
 const OBIETTIVI_V2_INVENTATI = {
-  riposo: { kcal: 2400, proteine: 145, carboidrati: 265, grassi: 80, fibre: 30 },
-  palestra: { kcal: 2700, proteine: 150, carboidrati: 335, grassi: 80, fibre: 30 },
-  apnea: { kcal: 2550, proteine: 145, carboidrati: 300, grassi: 80, fibre: 30 },
+  riposo: { kcal: 2400, grassi: 80, carboidrati: 265, fibre: 30, proteine: 145 },
+  palestra: { kcal: 2700, grassi: 80, carboidrati: 335, fibre: 30, proteine: 150 },
+  apnea: { kcal: 2550, grassi: 80, carboidrati: 300, fibre: 30, proteine: 145 },
 };
 
 /* ---------- utilità ---------- */
@@ -191,7 +192,7 @@ function valori(a) {
   const o = {}; for (const k of MACRO) o[k] = +v[k] || 0;
   return o;
 }
-const zero = () => ({ kcal: 0, proteine: 0, carboidrati: 0, grassi: 0, fibre: 0 });
+const zero = () => ({ kcal: 0, grassi: 0, carboidrati: 0, fibre: 0, proteine: 0 });
 function somma(a, b) { const o = Object.assign({}, a); for (const k of MACRO) o[k] = (o[k] || 0) + (+b[k] || 0); return o; }
 function perGrammi(alimento, g) { const v = valori(alimento); const o = zero(); for (const k of MACRO) o[k] = v[k] * (+g || 0) / 100; return o; }
 const vociDi = (m) => Object.entries(isObj(m) && isObj(m.alimenti) ? m.alimenti : {}).filter(([, e]) => isObj(e)).map(([id, e]) => ({ id, e })).sort((x, y) => x.id.localeCompare(y.id));
@@ -385,8 +386,8 @@ function analizza(testo, ctx) {
       if (!numero(v[k]) || v[k] < 0) { err(qui + ': in "per_100g" manca "' + k + '" o non è un numero.'); return; }
       per[k] = v[k];
     }
-    if (per.kcal > 900 || per.proteine > 100 || per.carboidrati > 100 || per.grassi > 100 || per.proteine + per.carboidrati + per.grassi > 102) avv(qui + ': i valori per 100 g sembrano troppo alti, controllali.');
-    const stima = 4 * per.proteine + 4 * per.carboidrati + 9 * per.grassi;
+    if (per.kcal > 900 || per.grassi > 100 || per.carboidrati > 100 || per.proteine > 100 || per.grassi + per.carboidrati + per.proteine > 102) avv(qui + ': i valori per 100 g sembrano troppo alti, controllali.');
+    const stima = 9 * per.grassi + 4 * per.carboidrati + 4 * per.proteine;
     if (per.kcal > 20 && Math.abs(stima - per.kcal) > per.kcal * 0.25 + 15) avv(qui + ': calorie e macro non tornano tra loro (' + per.kcal + ' kcal dichiarate, circa ' + Math.round(stima) + ' dai macro).');
     const pos = (x, campo) => { if (x === undefined || x === null) return null; if (!numero(x) || x <= 0) { avv(qui + ': "' + campo + '" non è valido, lo ignoro.'); return null; } return x; };
     let reparto = typeof n.reparto === 'string' && n.reparto.trim() ? n.reparto.trim() : null;
@@ -879,10 +880,10 @@ function leggiEtichetta(testo, dubbi) {
     if (!(valori[k] >= 0 && valori[k] <= lim)) incerti.add(k);
   }
   const v = valori;
-  if (v.kcal != null && v.proteine != null && v.carboidrati != null && v.grassi != null) {
-    const stima = 4 * v.proteine + 4 * v.carboidrati + 9 * v.grassi + 2 * (v.fibre || 0);
+  if (v.kcal != null && v.grassi != null && v.carboidrati != null && v.proteine != null) {
+    const stima = 9 * v.grassi + 4 * v.carboidrati + 2 * (v.fibre || 0) + 4 * v.proteine;
     if (Math.abs(stima - v.kcal) > v.kcal * 0.15 + 10) incerti.add('kcal');
-    if (v.proteine + v.carboidrati + v.grassi > 102) { incerti.add('proteine'); incerti.add('carboidrati'); incerti.add('grassi'); }
+    if (v.grassi + v.carboidrati + v.proteine > 102) { incerti.add('grassi'); incerti.add('carboidrati'); incerti.add('proteine'); }
   }
   const trovati = MACRO.filter((k) => v[k] != null).length;
   return { valori: v, incerti: MACRO.filter((k) => incerti.has(k)), per, trovati, riuscita: trovati >= 3 };
@@ -1111,7 +1112,7 @@ function aggiungiRiga(spesa, id, testo, sezione) {
 }
 
 /* ---------- consigli: fino a tre mosse per riportare i valori negli intervalli, senza AI ---------- */
-const PESI = { kcal: 2, proteine: 1.6, carboidrati: 1, grassi: 1, fibre: 0.4 };
+const PESI = { kcal: 2, grassi: 1, carboidrati: 1, fibre: 0.4, proteine: 1.6 };
 /* uno shake è una proteina in polvere: almeno 50 g di proteine per 100 g */
 const eShake = (a) => isObj(a) && valori(a).proteine >= 50;
 /* quanto i valori stanno fuori dagli intervalli; i lontani pesano di più, così si sistemano per primi */

@@ -17,11 +17,11 @@ const esempio = () => JSON.parse(esempioTesto);
 const piano = (giorni, extra) => JSON.stringify(Object.assign({ formato: 'weekly-menu-piano', versione: 1, settimana: { dal: '2026-11-16', al: '2026-11-16' }, giorni }, extra || {}));
 const giorno = (pasti, extra) => Object.assign({ data: '2026-11-16', tipo: 'riposo', serata_impegnata: false, pasti }, extra || {});
 const anag = () => ({
-  'yogurt-greco-0': { nome: 'Yogurt greco 0%', per_100g: { kcal: 57, proteine: 10, carboidrati: 3.6, grassi: 0.2, fibre: 0 }, porzione_g: 170, reparto: 'Latticini e uova', codice_a_barre: '2000000000015', fonte: 'importazione' },
-  'petto-di-pollo': { nome: 'Petto di pollo', per_100g: { kcal: 108, proteine: 23, carboidrati: 0, grassi: 1.5, fibre: 0 }, porzione_g: 150, reparto: 'Carne', fonte: 'importazione' },
-  'riso-basmati': { nome: 'Riso basmati', per_100g: { kcal: 350, proteine: 8, carboidrati: 77, grassi: 0.8, fibre: 1.5 }, porzione_g: 80, confezione_g: 1000, reparto: 'Dispensa', fonte: 'importazione' },
+  'yogurt-greco-0': { nome: 'Yogurt greco 0%', per_100g: { kcal: 57, grassi: 0.2, carboidrati: 3.6, fibre: 0, proteine: 10 }, porzione_g: 170, reparto: 'Latticini e uova', codice_a_barre: '2000000000015', fonte: 'importazione' },
+  'petto-di-pollo': { nome: 'Petto di pollo', per_100g: { kcal: 108, grassi: 1.5, carboidrati: 0, fibre: 0, proteine: 23 }, porzione_g: 150, reparto: 'Carne', fonte: 'importazione' },
+  'riso-basmati': { nome: 'Riso basmati', per_100g: { kcal: 350, grassi: 0.8, carboidrati: 77, fibre: 1.5, proteine: 8 }, porzione_g: 80, confezione_g: 1000, reparto: 'Dispensa', fonte: 'importazione' },
 });
-const nuovo = (nome, extra) => Object.assign({ nome, per_100g: { kcal: 100, proteine: 10, carboidrati: 10, grassi: 2, fibre: 1 }, porzione_g: 100 }, extra || {});
+const nuovo = (nome, extra) => Object.assign({ nome, per_100g: { kcal: 100, grassi: 2, carboidrati: 10, fibre: 1, proteine: 10 }, porzione_g: 100 }, extra || {});
 
 console.log('L’esempio di FORMATO.md');
 prova('si legge senza errori né avvisi', () => {
@@ -31,8 +31,8 @@ prova('si legge senza errori né avvisi', () => {
 });
 /* obiettivi di prova per l'esempio di FORMATO.md (quelli di partenza dell'app sono generici e più bassi) */
 const OB_ESEMPIO = { tipi: {
-  riposo: { kcal: { min: 2300, max: 2600 }, proteine: { min: 120, max: 160 }, carboidrati: { min: 260, max: 300 }, grassi: { min: 60, max: 80 }, fibre: { min: 25, max: 40 } },
-  palestra: { kcal: { min: 2500, max: 2800 }, proteine: { min: 120, max: 160 }, carboidrati: { min: 320, max: 360 }, grassi: { min: 60, max: 80 }, fibre: { min: 25, max: 40 } } } };
+  riposo: { kcal: { min: 2300, max: 2600 }, grassi: { min: 60, max: 80 }, carboidrati: { min: 260, max: 300 }, fibre: { min: 25, max: 40 }, proteine: { min: 120, max: 160 } },
+  palestra: { kcal: { min: 2500, max: 2800 }, grassi: { min: 60, max: 80 }, carboidrati: { min: 320, max: 360 }, fibre: { min: 25, max: 40 }, proteine: { min: 120, max: 160 } } } };
 prova('ogni valore di ogni giornata dell’esempio è in obiettivo', () => {
   const A = P.analizza(esempioTesto, { alimenti: {} });
   const C = P.costruisci(A, {}, { alimenti: {} });
@@ -146,7 +146,7 @@ prova('alimento nuovo simile a uno esistente: chiede; no → lo crea, sì → co
 });
 prova('alimento «nuovo» con un codice a barre già in anagrafica: nessun doppione', () => {
   const A = P.analizza(piano([giorno({ colazione: { alimenti: [{ nome: 'Skyr', codice_a_barre: '2000000000015', grammi: 170 }] } })],
-    { alimenti_nuovi: [nuovo('Skyr', { codice_a_barre: '2000000000015', per_100g: { kcal: 57, proteine: 10, carboidrati: 3.6, grassi: 0.2, fibre: 0 } })] }), { alimenti: anag() });
+    { alimenti_nuovi: [nuovo('Skyr', { codice_a_barre: '2000000000015', per_100g: { kcal: 57, grassi: 0.2, carboidrati: 3.6, fibre: 0, proteine: 10 } })] }), { alimenti: anag() });
   assert.deepStrictEqual(A.errori, []); assert.strictEqual(A.domande.length, 0);
   const C = P.costruisci(A, {}, { alimenti: anag() });
   assert.deepStrictEqual(C.alimentiNuovi, {}); assert.strictEqual(C.giorni['2026-11-16'].pasti.colazione.alimenti.i0.cibo, 'yogurt-greco-0');
@@ -167,7 +167,7 @@ prova('un id già usato non viene riusato', () => {
   assert.ok(C.alimentiNuovi['feta-2']); assert.strictEqual(C.giorni['2026-11-16'].pasti.pranzo.alimenti.i0.cibo, 'feta-2');
 });
 prova('valori impossibili e link della foto non valido: avvisi', () => {
-  const A = P.analizza(piano([giorno({})], { alimenti_nuovi: [nuovo('Strano', { per_100g: { kcal: 50, proteine: 60, carboidrati: 60, grassi: 0, fibre: 0 }, foto: 'www.esempio.it/x.jpg' })] }), {});
+  const A = P.analizza(piano([giorno({})], { alimenti_nuovi: [nuovo('Strano', { per_100g: { kcal: 50, grassi: 0, carboidrati: 60, fibre: 0, proteine: 60 }, foto: 'www.esempio.it/x.jpg' })] }), {});
   const t = A.avvisi.join('\n');
   assert.ok(/troppo alti/.test(t)); assert.ok(/non tornano/.test(t)); assert.ok(/foto non è valido/.test(t));
 });
@@ -217,28 +217,29 @@ prova('rigenerare sostituisce solo le righe «dal piano» e conserva le spunte u
 });
 
 console.log('Intervalli e stato dei valori');
-const IV = { kcal: { min: 2400, max: 2600 }, proteine: { min: 135, max: 150 }, carboidrati: { min: 280, max: 300 }, grassi: { min: 60, max: 75 }, fibre: { min: 25, max: 35 } };
+const IV = { kcal: { min: 2400, max: 2600 }, grassi: { min: 60, max: 75 }, carboidrati: { min: 280, max: 300 }, fibre: { min: 25, max: 35 }, proteine: { min: 135, max: 150 } };
 const st = (tot) => Object.fromEntries(P.valuta(tot, IV, P.VICINO).map((x) => [x.chiave, x.stato]));
 prova('dentro l’intervallo: in obiettivo, anche ai bordi', () => {
-  assert.deepStrictEqual(st({ kcal: 2400, proteine: 150, carboidrati: 290, grassi: 60, fibre: 35 }), { kcal: 'dentro', proteine: 'dentro', carboidrati: 'dentro', grassi: 'dentro', fibre: 'dentro' });
-  assert.strictEqual(st({ kcal: 2399.6, proteine: 150.4, carboidrati: 290, grassi: 60, fibre: 30 }).kcal, 'dentro');
+  assert.deepStrictEqual(st({ kcal: 2400, grassi: 60, carboidrati: 290, fibre: 35, proteine: 150 }), { kcal: 'dentro', grassi: 'dentro', carboidrati: 'dentro', fibre: 'dentro', proteine: 'dentro' });
+  assert.strictEqual(st({ kcal: 2399.6, grassi: 60, carboidrati: 290, fibre: 30, proteine: 150.4 }).kcal, 'dentro');
 });
 prova('vicino: fino al 5% per le calorie e al 10% per i macro, sul limite superato', () => {
-  assert.deepStrictEqual(st({ kcal: 2280, proteine: 122, carboidrati: 330, grassi: 82, fibre: 23 }), { kcal: 'vicino', proteine: 'vicino', carboidrati: 'vicino', grassi: 'vicino', fibre: 'vicino' });
-  assert.deepStrictEqual(st({ kcal: 2279, proteine: 121, carboidrati: 331, grassi: 83, fibre: 22 }), { kcal: 'lontano', proteine: 'lontano', carboidrati: 'lontano', grassi: 'lontano', fibre: 'lontano' });
-  assert.strictEqual(st({ kcal: 2730, proteine: 165, carboidrati: 290, grassi: 70, fibre: 30 }).kcal, 'vicino');
-  assert.strictEqual(st({ kcal: 2731, proteine: 166, carboidrati: 290, grassi: 70, fibre: 30 }).proteine, 'lontano');
+  assert.deepStrictEqual(st({ kcal: 2280, grassi: 82, carboidrati: 330, fibre: 23, proteine: 122 }), { kcal: 'vicino', grassi: 'vicino', carboidrati: 'vicino', fibre: 'vicino', proteine: 'vicino' });
+  assert.deepStrictEqual(st({ kcal: 2279, grassi: 83, carboidrati: 331, fibre: 22, proteine: 121 }), { kcal: 'lontano', grassi: 'lontano', carboidrati: 'lontano', fibre: 'lontano', proteine: 'lontano' });
+  assert.strictEqual(st({ kcal: 2730, grassi: 70, carboidrati: 290, fibre: 30, proteine: 165 }).kcal, 'vicino');
+  assert.strictEqual(st({ kcal: 2731, grassi: 70, carboidrati: 290, fibre: 30, proteine: 166 }).proteine, 'lontano');
 });
 prova('il motivo, scritto: quanto manca al minimo o quanto sei oltre il massimo', () => {
-  const val = P.valuta({ kcal: 2100, proteine: 160, carboidrati: 290, grassi: 70, fibre: 30 }, IV, P.VICINO);
+  const val = P.valuta({ kcal: 2100, grassi: 70, carboidrati: 290, fibre: 30, proteine: 160 }, IV, P.VICINO);
   assert.deepStrictEqual(P.lontani(val).map(P.descriviStato), ['calorie 300 kcal sotto il minimo']);
-  assert.strictEqual(P.descriviStato(val[1]), 'proteine 10 g oltre il massimo');
-  assert.strictEqual(val[1].stato, 'vicino');
+  /* l'ordine è quello delle etichette: le proteine sono l'ultimo valore */
+  assert.strictEqual(P.descriviStato(val[4]), 'proteine 10 g oltre il massimo');
+  assert.strictEqual(val[4].stato, 'vicino');
 });
 prova('percentuali di «vicino» lette da obiettivi.json', () => {
   const V = P.vicinoDi({ vicino: { kcal_percento: 3, macro_percento: 'boh' } });
   assert.deepStrictEqual(V, { kcal_percento: 3, macro_percento: 10 });
-  assert.strictEqual(P.valuta({ kcal: 2320, proteine: 140, carboidrati: 290, grassi: 70, fibre: 30 }, IV, V)[0].stato, 'lontano');
+  assert.strictEqual(P.valuta({ kcal: 2320, grassi: 70, carboidrati: 290, fibre: 30, proteine: 140 }, IV, V)[0].stato, 'lontano');
 });
 const R2 = (min, max) => ({ min, max });
 prova('intervalli per tipo di giornata, con riposo se il tipo non esiste', () => {
@@ -250,9 +251,9 @@ prova('intervalli per tipo di giornata, con riposo se il tipo non esiste', () =>
 });
 prova('obiettivi di prima: quelli inventati si sostituiscono, quelli cambiati diventano intervalli', () => {
   const v2 = { schema: 2, tipi: {
-    riposo: { nome: 'Riposo', kcal: 2400, proteine: 145, carboidrati: 265, grassi: 80, fibre: 30 },
-    palestra: { nome: 'Palestra', kcal: 2700, proteine: 150, carboidrati: 335, grassi: 80, fibre: 30 },
-    apnea: { nome: 'Apnea', kcal: 2550, proteine: 145, carboidrati: 300, grassi: 80, fibre: 30 } } };
+    riposo: { nome: 'Riposo', kcal: 2400, grassi: 80, carboidrati: 265, fibre: 30, proteine: 145 },
+    palestra: { nome: 'Palestra', kcal: 2700, grassi: 80, carboidrati: 335, fibre: 30, proteine: 150 },
+    apnea: { nome: 'Apnea', kcal: 2550, grassi: 80, carboidrati: 300, fibre: 30, proteine: 145 } } };
   const a = P.migraObiettivi(clona(v2));
   assert.strictEqual(a.come, 'nuovi'); assert.deepStrictEqual(a.obiettivi, P.OBIETTIVI_INIZIALI);
   const cambiati = clona(v2); cambiati.tipi.riposo.kcal = 2500;
@@ -330,13 +331,13 @@ prova('la settimana dopo: chi c’era torna al suo posto, i nuovi vanno in fondo
 
 console.log('Consigli');
 const AN = {
-  pollo: { nome: 'Petto di pollo', per_100g: { kcal: 108, proteine: 23, carboidrati: 0, grassi: 1.5, fibre: 0 }, porzione_g: 150 },
-  riso: { nome: 'Riso', per_100g: { kcal: 350, proteine: 8, carboidrati: 77, grassi: 0.8, fibre: 1.5 }, porzione_g: 80 },
-  olio: { nome: 'Olio', per_100g: { kcal: 899, proteine: 0, carboidrati: 0, grassi: 99.9, fibre: 0 }, porzione_g: 10 },
-  mela: { nome: 'Mela', per_100g: { kcal: 52, proteine: 0.3, carboidrati: 13.8, grassi: 0.2, fibre: 2.4 }, porzione_g: 180 },
-  shake: { nome: 'Plenny Protein', per_100g: { kcal: 391, proteine: 71.4, carboidrati: 8.6, grassi: 8, fibre: 4.6 }, porzione_g: 35 },
+  pollo: { nome: 'Petto di pollo', per_100g: { kcal: 108, grassi: 1.5, carboidrati: 0, fibre: 0, proteine: 23 }, porzione_g: 150 },
+  riso: { nome: 'Riso', per_100g: { kcal: 350, grassi: 0.8, carboidrati: 77, fibre: 1.5, proteine: 8 }, porzione_g: 80 },
+  olio: { nome: 'Olio', per_100g: { kcal: 899, grassi: 99.9, carboidrati: 0, fibre: 0, proteine: 0 }, porzione_g: 10 },
+  mela: { nome: 'Mela', per_100g: { kcal: 52, grassi: 0.2, carboidrati: 13.8, fibre: 2.4, proteine: 0.3 }, porzione_g: 180 },
+  shake: { nome: 'Plenny Protein', per_100g: { kcal: 391, grassi: 8, carboidrati: 8.6, fibre: 4.6, proteine: 71.4 }, porzione_g: 35 },
 };
-const IVc = { kcal: { min: 2400, max: 2600 }, proteine: { min: 135, max: 150 }, carboidrati: { min: 280, max: 300 }, grassi: { min: 60, max: 75 }, fibre: { min: 25, max: 35 } };
+const IVc = { kcal: { min: 2400, max: 2600 }, grassi: { min: 60, max: 75 }, carboidrati: { min: 280, max: 300 }, fibre: { min: 25, max: 35 }, proteine: { min: 135, max: 150 } };
 const giornoC = (pasti) => { const d = P.giornoVuoto(); for (const [pid, voci] of Object.entries(pasti)) { d.pasti[pid].alimenti = {}; voci.forEach(([c, g], i) => { d.pasti[pid].alimenti['i' + i] = { cibo: c, g }; }); } return d; };
 const cons = (d, extra) => P.consigli(d, Object.assign({ alimenti: AN, intervalli: IVc, vicino: P.VICINO, uso: { conta: {}, pasto: {} } }, extra || {}));
 prova('negli intervalli: nessuna mossa', () => {
@@ -349,7 +350,7 @@ prova('negli intervalli: nessuna mossa', () => {
 prova('fino a 3 mosse, solo su pasti non mangiati e non liberi', () => {
   const d = giornoC({ colazione: [['riso', 100]], pranzo: [['riso', 150], ['pollo', 200]], cena: [['riso', 100], ['pollo', 150], ['olio', 20]] });
   d.pasti.colazione.mangiato = true;
-  d.pasti.spuntino_pomeriggio = { nome: 'Spuntino', ora: '16:30', mangiato: false, libero: true, stima: { kcal: 300, proteine: 10, carboidrati: 40, grassi: 10, fibre: 2 }, alimenti: {} };
+  d.pasti.spuntino_pomeriggio = { nome: 'Spuntino', ora: '16:30', mangiato: false, libero: true, stima: { kcal: 300, grassi: 10, carboidrati: 40, fibre: 2, proteine: 10 }, alimenti: {} };
   const c = cons(d);
   assert.ok(c.mosse.length >= 1 && c.mosse.length <= 3);
   assert.ok(c.mosse.every((m) => m.pasto !== 'colazione' && m.pasto !== 'spuntino_pomeriggio'), JSON.stringify(c.mosse));
@@ -427,7 +428,7 @@ prova('rinominare ed eliminare un reparto: alimenti e righe seguono, «Altro» n
 });
 
 console.log('Unità di misura');
-const uova = { nome: 'Uova', per_100g: { kcal: 143, proteine: 12.6, carboidrati: 0.7, grassi: 9.5, fibre: 0 }, porzione_g: 110, confezione_g: 330, unita: { singolare: 'uovo', plurale: 'uova', peso_g: 55 } };
+const uova = { nome: 'Uova', per_100g: { kcal: 143, grassi: 9.5, carboidrati: 0.7, fibre: 0, proteine: 12.6 }, porzione_g: 110, confezione_g: 330, unita: { singolare: 'uovo', plurale: 'uova', peso_g: 55 } };
 prova('pezzi interi o mezzi si leggono nell’unità, gli altri anche in grammi', () => {
   assert.strictEqual(P.quantitaDi(uova, 110), '2 uova'); assert.strictEqual(P.quantitaDi(uova, 55), '1 uovo');
   assert.strictEqual(P.quantitaDi(uova, 82.5), '1,5 uova'); assert.strictEqual(P.quantitaDi(uova, 112), '2 uova');
@@ -468,7 +469,7 @@ console.log('Lettura dell’etichetta');
 prova('una tabella copiata con Testo attivo: valori per 100 g, «di cui» ignorati', () => {
   const t = 'Dichiarazione nutrizionale\nPer 100 g Per porzione (30 g)\nEnergia 1569 kJ / 375 kcal 471 kJ / 113 kcal\nGrassi 8,4 g 2,5 g\ndi cui acidi grassi saturi 1,2 g 0,4 g\nCarboidrati 58 g 17 g\ndi cui zuccheri 1,1 g 0,3 g\nFibre 9,5 g 2,9 g\nProteine 13 g 3,9 g\nSale 0,02 g 0,01 g';
   const r = P.leggiEtichetta(t);
-  assert.deepStrictEqual(r.valori, { kcal: 375, proteine: 13, carboidrati: 58, grassi: 8.4, fibre: 9.5 });
+  assert.deepStrictEqual(r.valori, { kcal: 375, grassi: 8.4, carboidrati: 58, fibre: 9.5, proteine: 13 });
   assert.deepStrictEqual(r.incerti, []); assert.strictEqual(r.riuscita, true); assert.strictEqual(r.per, 'g');
 });
 prova('etichetta letta male: valori mancanti, calorie che non tornano, numeri incerti', () => {
@@ -543,7 +544,7 @@ prova('le spunte restano con gli stessi grammi, anche dalle righe salvate prima 
 
 console.log('Modifiche non retroattive');
 prova('cambiando i valori, i pasti mangiati e i giorni passati tengono quelli di prima', () => {
-  const an = { r: { nome: 'Riso', per_100g: { kcal: 350, proteine: 7, carboidrati: 78, grassi: 1, fibre: 1 } } };
+  const an = { r: { nome: 'Riso', per_100g: { kcal: 350, grassi: 1, carboidrati: 78, fibre: 1, proteine: 7 } } };
   const ieri = P.giornoVuoto(); ieri.pasti.pranzo.alimenti = { a: { cibo: 'r', g: 100 } };
   const oggi = P.giornoVuoto(); oggi.pasti.pranzo.alimenti = { a: { cibo: 'r', g: 100 } }; oggi.pasti.pranzo.mangiato = true;
   oggi.pasti.cena.alimenti = { a: { cibo: 'r', g: 100 } };
@@ -551,7 +552,7 @@ prova('cambiando i valori, i pasti mangiati e i giorni passati tengono quelli di
   const giorni = { '2026-11-27': ieri, '2026-11-28': oggi, '2026-11-29': domani };
   const date = P.bloccaValori(giorni, 'r', an.r.per_100g, '2026-11-28');
   assert.deepStrictEqual(date, ['2026-11-27', '2026-11-28']);
-  an.r.per_100g = { kcal: 100, proteine: 2, carboidrati: 20, grassi: 0, fibre: 0 };
+  an.r.per_100g = { kcal: 100, grassi: 0, carboidrati: 20, fibre: 0, proteine: 2 };
   assert.strictEqual(P.totalePasto(ieri.pasti.pranzo, an).kcal, 350);
   assert.strictEqual(P.totalePasto(oggi.pasti.pranzo, an).kcal, 350);
   assert.strictEqual(P.totalePasto(oggi.pasti.cena, an).kcal, 100);
@@ -669,7 +670,7 @@ prova('unità scritte male: si torna ai grammi', () => {
 
 console.log('Modifiche non retroattive: casi particolari');
 prova('valori bloccati: il totale resta anche se l’alimento sparisce dall’anagrafica', () => {
-  const an = { r: { nome: 'Riso', per_100g: { kcal: 350, proteine: 7, carboidrati: 78, grassi: 1, fibre: 1 } } };
+  const an = { r: { nome: 'Riso', per_100g: { kcal: 350, grassi: 1, carboidrati: 78, fibre: 1, proteine: 7 } } };
   const d = P.giornoVuoto(); d.pasti.pranzo.alimenti = { a: { cibo: 'r', g: 100 } }; d.pasti.pranzo.mangiato = true;
   P.bloccaValori({ '2026-11-28': d }, 'r', an.r.per_100g, '2026-11-28');
   assert.strictEqual(P.totalePasto(d.pasti.pranzo, {}).kcal, 350);

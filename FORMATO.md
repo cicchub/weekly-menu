@@ -14,7 +14,7 @@ Leggi due file del repository privato dei dati, `weekly-menu-dati`:
   - Per ogni alimento:
     - `nome`, nella forma «Nome alimento (Marca)», per esempio «Yogurt greco bianco 0% (Esselunga)»; senza marca solo il nome, per esempio «Banana»;
     - `nomi_precedenti`, se c'è: i nomi di prima di una revisione. Usa sempre `nome`;
-    - i valori `per_100g`, cioè kcal e grammi di proteine, carboidrati, grassi e fibre (per i liquidi in ml, sono per 100 ml);
+    - i valori `per_100g`, cioè kcal e grammi di grassi, carboidrati, fibre e proteine (per i liquidi in ml, sono per 100 ml);
     - `porzione_g`, la quantità che si mette di solito in un pasto;
     - `confezione_g`, il peso di una confezione;
     - `reparto`, uno di `reparti`;
@@ -22,7 +22,7 @@ Leggi due file del repository privato dei dati, `weekly-menu-dati`:
     - `codice_a_barre`;
     - `foto`.
 - **`obiettivi.json`**: per ogni tipo di giornata (per esempio `riposo` e `palestra`: i tipi sono quelli scritti nel file),
-  calorie e grammi di proteine, carboidrati, grassi e fibre come **intervallo**, con `min` e `max`.
+  calorie e grammi di grassi, carboidrati, fibre e proteine come **intervallo**, con `min` e `max`.
   Per esempio `"proteine": {"min": 100, "max": 120}`.
 
 L'app dà a ogni valore uno stato:
@@ -56,10 +56,10 @@ Per un alimento che non c'è, ricava i valori per 100 g dalla foto della tabella
 7. **Le alternative**: un pasto può avere fino a **2** `alternative`, ognuna con i suoi `alimenti`.
    - Le alternative non entrano nella lista della spesa.
 8. **Il pasto libero** (pizza, cena fuori): `"libero": true`, una `descrizione` breve e la `stima` dei macro del pasto intero.
-   - La stima ha `kcal`, `proteine`, `carboidrati`, `grassi` e `fibre`.
+   - La stima ha `kcal`, `grassi`, `carboidrati`, `fibre` e `proteine`.
    - Niente `alimenti` e niente `alternative`.
 9. **Gli alimenti nuovi**: ognuno ha `nome`, sempre nella forma «Nome alimento (Marca)»: prima che cos'è, poi la marca tra parentesi
-   (per esempio «Burro di arachidi (Whole Earth)»); senza marca solo il nome («Banana»). Poi i valori `per_100g` (`kcal`, `proteine`, `carboidrati`, `grassi`, `fibre`) e `porzione_g`. Poi, se li conosci:
+   (per esempio «Burro di arachidi (Whole Earth)»); senza marca solo il nome («Banana»). Poi i valori `per_100g` (`kcal`, `grassi`, `carboidrati`, `fibre`, `proteine`) e `porzione_g`. Poi, se li conosci:
    - `confezione_g`, il peso netto di una confezione, che serve a contare le confezioni da comprare;
    - `codice_a_barre`;
    - `reparto`;
@@ -382,7 +382,7 @@ I codici a barre dell'esempio sono finti: iniziano con 2, la serie dei codici a 
         "cena": {
           "libero": true,
           "descrizione": "Pizza con gli amici",
-          "stima": {"kcal": 900, "proteine": 35, "carboidrati": 115, "grassi": 30, "fibre": 6}
+          "stima": {"kcal": 900, "grassi": 30, "carboidrati": 115, "fibre": 6, "proteine": 35}
         }
       }
     },
@@ -469,41 +469,41 @@ I codici a barre dell'esempio sono finti: iniziano con 2, la serie dei codici a 
     {
       "nome": "Yogurt greco 0%",
       "codice_a_barre": "2000000000015",
-      "per_100g": {"kcal": 57, "proteine": 10, "carboidrati": 3.6, "grassi": 0.2, "fibre": 0},
+      "per_100g": {"kcal": 57, "grassi": 0.2, "carboidrati": 3.6, "fibre": 0, "proteine": 10},
       "porzione_g": 170,
       "confezione_g": 500,
       "reparto": "Salumi, formaggi, latticini e uova"
     },
     {
       "nome": "Fiocchi d'avena",
-      "per_100g": {"kcal": 372, "proteine": 13.5, "carboidrati": 58.7, "grassi": 7, "fibre": 10},
+      "per_100g": {"kcal": 372, "grassi": 7, "carboidrati": 58.7, "fibre": 10, "proteine": 13.5},
       "porzione_g": 50,
       "confezione_g": 500,
       "reparto": "Altro"
     },
     {
       "nome": "Banana",
-      "per_100g": {"kcal": 89, "proteine": 1.1, "carboidrati": 22.8, "grassi": 0.3, "fibre": 2.6},
+      "per_100g": {"kcal": 89, "grassi": 0.3, "carboidrati": 22.8, "fibre": 2.6, "proteine": 1.1},
       "porzione_g": 120,
       "reparto": "Frutta e verdura",
       "foto": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/Banana-Single.jpg/250px-Banana-Single.jpg"
     },
     {
       "nome": "Mela",
-      "per_100g": {"kcal": 52, "proteine": 0.3, "carboidrati": 13.8, "grassi": 0.2, "fibre": 2.4},
+      "per_100g": {"kcal": 52, "grassi": 0.2, "carboidrati": 13.8, "fibre": 2.4, "proteine": 0.3},
       "porzione_g": 180,
       "reparto": "Frutta e verdura"
     },
     {
       "nome": "Mandorle",
-      "per_100g": {"kcal": 603, "proteine": 22, "carboidrati": 4.6, "grassi": 55.3, "fibre": 12.7},
+      "per_100g": {"kcal": 603, "grassi": 55.3, "carboidrati": 4.6, "fibre": 12.7, "proteine": 22},
       "porzione_g": 25,
       "confezione_g": 200,
       "reparto": "Altro"
     },
     {
       "nome": "Uova",
-      "per_100g": {"kcal": 128, "proteine": 12.4, "carboidrati": 0.7, "grassi": 8.7, "fibre": 0},
+      "per_100g": {"kcal": 128, "grassi": 8.7, "carboidrati": 0.7, "fibre": 0, "proteine": 12.4},
       "porzione_g": 60,
       "confezione_g": 360,
       "reparto": "Salumi, formaggi, latticini e uova",
@@ -511,35 +511,35 @@ I codici a barre dell'esempio sono finti: iniziano con 2, la serie dei codici a 
     },
     {
       "nome": "Pane integrale",
-      "per_100g": {"kcal": 240, "proteine": 9, "carboidrati": 42, "grassi": 3, "fibre": 6.5},
+      "per_100g": {"kcal": 240, "grassi": 3, "carboidrati": 42, "fibre": 6.5, "proteine": 9},
       "porzione_g": 60,
       "confezione_g": 400,
       "reparto": "Altro"
     },
     {
       "nome": "Riso basmati",
-      "per_100g": {"kcal": 350, "proteine": 8, "carboidrati": 77, "grassi": 0.8, "fibre": 1.5},
+      "per_100g": {"kcal": 350, "grassi": 0.8, "carboidrati": 77, "fibre": 1.5, "proteine": 8},
       "porzione_g": 80,
       "confezione_g": 1000,
       "reparto": "Altro"
     },
     {
       "nome": "Pasta integrale",
-      "per_100g": {"kcal": 350, "proteine": 13, "carboidrati": 64, "grassi": 2.5, "fibre": 8},
+      "per_100g": {"kcal": 350, "grassi": 2.5, "carboidrati": 64, "fibre": 8, "proteine": 13},
       "porzione_g": 90,
       "confezione_g": 500,
       "reparto": "Altro"
     },
     {
       "nome": "Petto di pollo",
-      "per_100g": {"kcal": 108, "proteine": 23, "carboidrati": 0, "grassi": 1.5, "fibre": 0},
+      "per_100g": {"kcal": 108, "grassi": 1.5, "carboidrati": 0, "fibre": 0, "proteine": 23},
       "porzione_g": 150,
       "confezione_g": 400,
       "reparto": "Carne"
     },
     {
       "nome": "Salmone",
-      "per_100g": {"kcal": 185, "proteine": 20, "carboidrati": 0, "grassi": 12, "fibre": 0},
+      "per_100g": {"kcal": 185, "grassi": 12, "carboidrati": 0, "fibre": 0, "proteine": 20},
       "porzione_g": 150,
       "confezione_g": 250,
       "reparto": "Pesce"
@@ -547,41 +547,41 @@ I codici a barre dell'esempio sono finti: iniziano con 2, la serie dei codici a 
     {
       "nome": "Tonno al naturale",
       "codice_a_barre": "2000000000022",
-      "per_100g": {"kcal": 103, "proteine": 24, "carboidrati": 0, "grassi": 0.8, "fibre": 0},
+      "per_100g": {"kcal": 103, "grassi": 0.8, "carboidrati": 0, "fibre": 0, "proteine": 24},
       "porzione_g": 80,
       "confezione_g": 240,
       "reparto": "Altro"
     },
     {
       "nome": "Zucchine",
-      "per_100g": {"kcal": 17, "proteine": 1.3, "carboidrati": 1.4, "grassi": 0.1, "fibre": 1.2},
+      "per_100g": {"kcal": 17, "grassi": 0.1, "carboidrati": 1.4, "fibre": 1.2, "proteine": 1.3},
       "porzione_g": 200,
       "reparto": "Frutta e verdura"
     },
     {
       "nome": "Spinaci surgelati",
-      "per_100g": {"kcal": 23, "proteine": 2.9, "carboidrati": 1.4, "grassi": 0.4, "fibre": 2.2},
+      "per_100g": {"kcal": 23, "grassi": 0.4, "carboidrati": 1.4, "fibre": 2.2, "proteine": 2.9},
       "porzione_g": 200,
       "confezione_g": 750,
       "reparto": "Altro"
     },
     {
       "nome": "Fiocchi di latte",
-      "per_100g": {"kcal": 97, "proteine": 11, "carboidrati": 3, "grassi": 4.5, "fibre": 0},
+      "per_100g": {"kcal": 97, "grassi": 4.5, "carboidrati": 3, "fibre": 0, "proteine": 11},
       "porzione_g": 150,
       "confezione_g": 200,
       "reparto": "Salumi, formaggi, latticini e uova"
     },
     {
       "nome": "Ceci cotti",
-      "per_100g": {"kcal": 120, "proteine": 7, "carboidrati": 14, "grassi": 2.5, "fibre": 6},
+      "per_100g": {"kcal": 120, "grassi": 2.5, "carboidrati": 14, "fibre": 6, "proteine": 7},
       "porzione_g": 150,
       "confezione_g": 240,
       "reparto": "Altro"
     },
     {
       "nome": "Olio extravergine d'oliva",
-      "per_100g": {"kcal": 899, "proteine": 0, "carboidrati": 0, "grassi": 99.9, "fibre": 0},
+      "per_100g": {"kcal": 899, "grassi": 99.9, "carboidrati": 0, "fibre": 0, "proteine": 0},
       "porzione_g": 10,
       "confezione_g": 920,
       "reparto": "Altro"
