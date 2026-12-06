@@ -44,7 +44,10 @@ Per un alimento che non c'è, ricava i valori per 100 g dalla foto della tabella
 
 1. **Rispondi con il solo JSON**, in un unico blocco di codice. Niente commenti dentro il JSON: il JSON non li ammette.
 2. **I due campi fissi**: `"formato": "weekly-menu-piano"` e `"versione": 1`.
-3. **La settimana**: `settimana.dal` e `settimana.al` sono date nel formato `AAAA-MM-GG`, al massimo 7 giorni.
+3. **Le date del piano**: `settimana.dal` e `settimana.al` sono il primo e l'ultimo giorno del piano, nel formato `AAAA-MM-GG`.
+   - Il piano copre tutti i giorni che chiede l'utente: per esempio la domenica di oggi più tutta la settimana dopo
+     (8 giorni), anche a cavallo di due settimane o di due mesi, oggi compreso. Non c'è un limite.
+   - `al` non viene prima di `dal`.
    - In `giorni` c'è un elemento per ogni data, senza ripetizioni.
 4. **Il tipo di giornata**: `tipo` è uno di quelli di `obiettivi.json` (per esempio `riposo` o `palestra`).
    - `serata_impegnata` è `true` o `false`.
@@ -107,14 +110,18 @@ Per un alimento che non c'è, ricava i valori per 100 g dalla foto della tabella
   - alimenti riconosciuti;
   - lo stato di ogni giornata: in obiettivo, vicino o lontano, con il motivo;
   - errori e avvisi.
-- **Se la settimana ha già dei pasti**, chiede se sostituirla. I pasti segnati come già mangiati restano com'erano.
-- **Aggiorna la lista della spesa**, con il totale della settimana per ogni alimento e le confezioni da comprare.
+- **Se alcuni di quei giorni hanno già dei pasti**, dice quali e chiede se sostituirli: cambiano solo quei giorni.
+  I pasti segnati come già mangiati restano com'erano.
+- **Le preparazioni di un piano di prima** che riguardano i giorni del piano nuovo perdono quelle schiscette: ora le
+  preparazioni di quei giorni sono quelle del piano nuovo.
+- **Rifà la lista della spesa** dal piano importato, con il totale per ogni alimento e le confezioni da comprare. Le righe
+  di un piano di prima non si sommano a quelle nuove: le sostituiscono.
   - Restano fuori pasti liberi, alternative e pasti già mangiati.
   - Le righe scritte a mano restano.
 
 ## Esempio completo
 
-Una settimana da lunedì a domenica, con:
+Otto giorni, da domenica a domenica: il giorno in cui si prepara il piano e tutta la settimana dopo. Con:
 - giornate di palestra e di riposo;
 - una serata impegnata;
 - una colazione e una cena con alternative;
@@ -130,8 +137,47 @@ I codici a barre dell'esempio sono finti: iniziano con 2, la serie dei codici a 
 {
   "formato": "weekly-menu-piano",
   "versione": 1,
-  "settimana": {"dal": "2026-11-16", "al": "2026-11-22"},
+  "settimana": {"dal": "2026-11-15", "al": "2026-11-22"},
   "giorni": [
+    {
+      "data": "2026-11-15",
+      "tipo": "riposo",
+      "serata_impegnata": false,
+      "pasti": {
+        "colazione": {
+          "alimenti": [
+            {"nome": "Yogurt greco 0%", "grammi": 240},
+            {"nome": "Fiocchi d'avena", "grammi": 60},
+            {"nome": "Banana", "grammi": 130}
+          ]
+        },
+        "spuntino_mattina": {
+          "alimenti": [{"nome": "Yogurt greco 0%", "grammi": 170}, {"nome": "Mandorle", "grammi": 15}]
+        },
+        "pranzo": {
+          "alimenti": [
+            {"nome": "Riso basmati", "grammi": 130},
+            {"nome": "Petto di pollo", "grammi": 160},
+            {"nome": "Zucchine", "grammi": 180},
+            {"nome": "Olio extravergine d'oliva", "grammi": 25}
+          ]
+        },
+        "spuntino_pomeriggio": {
+          "alimenti": [
+            {"nome": "Pane integrale", "grammi": 80},
+            {"nome": "Tonno al naturale", "grammi": 40}
+          ]
+        },
+        "cena": {
+          "alimenti": [
+            {"nome": "Pasta integrale", "grammi": 80},
+            {"nome": "Ceci cotti", "grammi": 110},
+            {"nome": "Tonno al naturale", "grammi": 40},
+            {"nome": "Olio extravergine d'oliva", "grammi": 20}
+          ]
+        }
+      }
+    },
     {
       "data": "2026-11-16",
       "tipo": "palestra",

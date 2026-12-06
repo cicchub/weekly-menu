@@ -42,6 +42,15 @@ for (const f of ['index.html', 'app.js', 'piano.js', 'archivio.js', 'FORMATO.md'
   });
 }
 if (ko === koEmoji) console.log('  ok   macro sempre nell’ordine delle etichette: calorie, grassi, carboidrati, fibre, proteine');
-const prove = 2; const fallite = (koEmoji ? 1 : 0) + (ko > koEmoji ? 1 : 0);
+const koOrdine = ko;
+
+/* i file dell'app si leggono senza errori di scrittura (per esempio un nome dichiarato due volte): un errore così lascia
+   lo schermo bianco sul telefono, e le altre prove non lo vedono perché non caricano app.js */
+const vm = require('vm');
+for (const f of ['app.js', 'piano.js', 'archivio.js', 'icone.js', 'sw.js']) {
+  try { new vm.Script(fs.readFileSync(path.join(radice, f), 'utf8'), { filename: f }); } catch (e) { ko++; console.log('  NO   ' + f + ' non si legge: ' + e.message); }
+}
+if (ko === koOrdine) console.log('  ok   app.js, piano.js, archivio.js, icone.js e sw.js si leggono senza errori');
+const prove = 3; const fallite = (koEmoji ? 1 : 0) + (koOrdine > koEmoji ? 1 : 0) + (ko > koOrdine ? 1 : 0);
 console.log('\n' + (prove - fallite) + ' prove riuscite, ' + fallite + ' fallite');
 process.exit(ko ? 1 : 0);

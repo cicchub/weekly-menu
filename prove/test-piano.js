@@ -27,7 +27,7 @@ console.log('L’esempio di FORMATO.md');
 prova('si legge senza errori né avvisi', () => {
   const A = P.analizza(esempioTesto, { alimenti: {} });
   assert.deepStrictEqual(A.errori, []); assert.deepStrictEqual(A.avvisi, []); assert.strictEqual(A.domande.length, 0);
-  assert.strictEqual(A.giorni.length, 7); assert.strictEqual(A.nuovi.length, esempio().alimenti_nuovi.length);
+  assert.strictEqual(A.giorni.length, 8); assert.strictEqual(A.nuovi.length, esempio().alimenti_nuovi.length);
 });
 /* obiettivi di prova per l'esempio di FORMATO.md (quelli di partenza dell'app sono generici e più bassi) */
 const OB_ESEMPIO = { tipi: {
@@ -44,7 +44,7 @@ prova('ogni valore di ogni giornata dell’esempio è in obiettivo', () => {
 prova('costruisce giornate, alternative, pasto libero e alimenti con fonte «importazione»', () => {
   const C = P.costruisci(P.analizza(esempioTesto, { alimenti: {} }), {}, { alimenti: {} });
   const lun = C.giorni['2026-11-16'];
-  assert.strictEqual(lun.tipo, 'palestra'); assert.strictEqual(lun.piano, '2026-11-16');
+  assert.strictEqual(lun.tipo, 'palestra'); assert.strictEqual(lun.piano, '2026-11-15');
   assert.deepStrictEqual(Object.keys(lun.pasti), P.ID_PASTI);
   assert.ok(lun.pasti.colazione.alternative.v1);
   const sab = C.giorni['2026-11-21'];
@@ -97,11 +97,42 @@ prova('errori sui giorni e sui pasti', () => {
     cena: { libero: true },
   }, { tipo: 'corsa', serata_impegnata: 'sì' }), { data: '2026-11-20', tipo: 'riposo', pasti: {} }]), { alimenti: anag() });
   const t = A.errori.join('\n');
-  for (const atteso of ['"tipo" deve essere', 'serata_impegnata', 'merenda', '"grammi"', 'al massimo 2 alternative', 'stima', 'fuori dalla settimana']) assert.ok(t.includes(atteso), atteso + '\n' + t);
+  for (const atteso of ['"tipo" deve essere', 'serata_impegnata', 'merenda', '"grammi"', 'al massimo 2 alternative', 'stima', 'fuori dalle date del piano']) assert.ok(t.includes(atteso), atteso + '\n' + t);
 });
-prova('più di 7 giorni: errore', () => {
-  const A = P.analizza(piano([giorno({})], { settimana: { dal: '2026-11-16', al: '2026-11-23' } }), {});
-  assert.ok(/al massimo 7/.test(A.errori.join()));
+prova('nessun limite di giorni: domenica più tutta la settimana dopo, anche a cavallo di mese e anno', () => {
+  const giorni = (dal, n) => Array.from({ length: n }, (_, i) => giorno({ pranzo: { alimenti: [{ nome: 'Riso basmati', grammi: 90 }] } }, { data: P.dateTra(dal, '2030-01-01')[i] }));
+  let A = P.analizza(piano(giorni('2026-11-15', 8), { settimana: { dal: '2026-11-15', al: '2026-11-22' } }), { alimenti: anag() });
+  assert.deepStrictEqual(A.errori, []); assert.strictEqual(A.date.length, 8);
+  const C = P.costruisci(A, {}, { alimenti: anag() });
+  assert.deepStrictEqual(Object.keys(C.giorni).sort(), P.dateTra('2026-11-15', '2026-11-22'));
+  assert.strictEqual(C.settimana.dal, '2026-11-15'); assert.strictEqual(C.settimana.al, '2026-11-22');
+  A = P.analizza(piano(giorni('2026-12-20', 40), { settimana: { dal: '2026-12-20', al: '2027-01-28' } }), { alimenti: anag() });
+  assert.deepStrictEqual(A.errori, []); assert.strictEqual(A.date.length, 40); assert.strictEqual(A.giorni.length, 40);
+  /* un giorno solo va bene */
+  A = P.analizza(piano([giorno({})], { settimana: { dal: '2026-11-16', al: '2026-11-16' } }), {});
+  assert.ok(!A.errori.some((e) => /giorni|date/.test(e)), A.errori.join());
+});
+prova('date del piano: devono essere valide e in ordine', () => {
+  let A = P.analizza(piano([giorno({})], { settimana: { dal: '2026-11-20', al: '2026-11-16' } }), {});
+  assert.ok(/"al" viene prima di "dal"/.test(A.errori.join()));
+  A = P.analizza(piano([giorno({})], { settimana: { dal: '2026-11-16', al: '2026-02-30' } }), {});
+  assert.ok(/nel formato AAAA-MM-GG/.test(A.errori.join()));
+  assert.deepStrictEqual(P.dateTra('2026-12-30', '2027-01-02'), ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
+  assert.deepStrictEqual(P.dateTra('2026-11-16', 'boh'), []);
+});
+prova('piano nuovo sopra uno di prima: le schiscette dei giorni nuovi escono dalle preparazioni di prima', () => {
+  const vecchio = { schema: 2, dal: '2026-11-30', al: '2026-12-06', preparazioni: [
+    { data: '2026-11-29', piatti: [{ nome: 'Riso', alimenti: null, per: [{ data: '2026-11-30', pasto: 'pranzo' }, { data: '2026-12-01', pasto: 'pranzo' }] }] },
+    { data: '2026-12-05', titolo: 'Sabato', piatti: [{ nome: 'Pollo', alimenti: null, per: [{ data: '2026-12-06', pasto: 'pranzo' }] }, { nome: 'Verdure', alimenti: null, per: [{ data: '2026-12-05', pasto: 'cena' }, { data: '2026-12-06', pasto: 'cena' }] }] },
+    { data: '2026-12-06', piatti: [{ nome: 'Zuppa', alimenti: null, per: [{ data: '2026-12-06', pasto: 'cena' }] }] }] };
+  const prima = JSON.stringify(vecchio);
+  const t = P.togliGiorniDaPreparazioni(vecchio, P.dateTra('2026-12-06', '2026-12-13'));
+  assert.strictEqual(t.cambiato, true); assert.strictEqual(JSON.stringify(vecchio), prima, 'il piano di prima non si tocca: si lavora su una copia');
+  assert.strictEqual(t.settimana.preparazioni.length, 2);
+  assert.deepStrictEqual(t.settimana.preparazioni[0].piatti[0].per.map((q) => q.data), ['2026-11-30', '2026-12-01']);
+  assert.deepStrictEqual(t.settimana.preparazioni[1].piatti.map((x) => x.nome), ['Verdure']);
+  assert.deepStrictEqual(t.settimana.preparazioni[1].piatti[0].per, [{ data: '2026-12-05', pasto: 'cena' }]);
+  assert.strictEqual(P.togliGiorniDaPreparazioni(vecchio, ['2026-12-20']).cambiato, false);
 });
 prova('un giorno mancante è un avviso, non un errore', () => {
   const A = P.analizza(piano([giorno({ pranzo: { alimenti: [{ nome: 'Riso basmati', grammi: 90 }] } })], { settimana: { dal: '2026-11-16', al: '2026-11-17' } }), { alimenti: anag() });
@@ -285,6 +316,19 @@ const anagSpesa = () => ({
 });
 const righeDi = (ids, an) => ids.map((id) => ({ cibo: id, reparto: P.repartoDi(an[id].reparto), testo: an[id].nome + ' · 100 g' }));
 const vista = (s, an) => P.vistaSpesa(s, an).map((v) => v.sezione + ': ' + v.righe.map(([, r]) => r.testo.split(' ·')[0]).join(', '));
+prova('un piano nuovo: le righe dal piano si rifanno da capo (né somma né doppioni), le righe scritte a mano restano', () => {
+  const an = anagSpesa();
+  let s = P.aggiornaSpesa({ schema: 4, righe: {} }, righeDi(['mela', 'banana'], an), '2026-11-30', true);
+  s = P.aggiungiRiga(s, 'm1', 'Detersivo', 'Altro');
+  /* piano nuovo da domenica: solo banana (con altri grammi) e riso */
+  const nuove = righeDi(['banana', 'riso'], an); nuove[0].g = 300;
+  s = P.aggiornaSpesa(s, nuove, '2026-12-06', true);
+  const dalPiano = Object.values(s.righe).filter((r) => r.dal_piano);
+  assert.deepStrictEqual(dalPiano.map((r) => r.cibo).sort(), ['banana', 'riso']);
+  assert.strictEqual(dalPiano.find((r) => r.cibo === 'banana').g, 300);
+  assert.ok(Object.values(s.righe).some((r) => !r.dal_piano && r.testo === 'Detersivo'));
+  assert.strictEqual(s.piano, '2026-12-06');
+});
 prova('la spesa di prima passa alla versione 4: righe a mano in «Altro», reparti convertiti', () => {
   const v2 = { schema: 2, righe: {
     p000: { testo: 'Mela · 1 kg', fatta: true, dal_piano: true, cibo: 'mela', reparto: 'Frutta e verdura', ordine: 0 },
