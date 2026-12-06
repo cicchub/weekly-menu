@@ -187,6 +187,47 @@ main{max-width:600px;margin:0 auto;padding:4px 16px calc(120px + var(--basso-sic
 /* un'unità lunga («10 Caramelle») non schiaccia il nome dell'alimento: la quantità ha una larghezza massima e finisce con i puntini */
 .qty__v{min-width:56px;max-width:clamp(56px,18vw,160px);padding:0 2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .empty{padding:12px 12px 10px 0;border-top:.5px solid var(--line);color:var(--text2);font-size:15px}
+/* ricette dentro i pasti: una riga con il titolo, i totali e la freccia per aprire; aperta, i suoi alimenti rientrati sotto */
+.ric{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:8px;min-height:60px;padding-right:12px;border-top:.5px solid var(--line)}
+.ric__main{display:grid;grid-template-columns:40px minmax(0,1fr);align-items:center;gap:12px;min-height:58px;padding:0;border:0;background:none;color:var(--text);text-align:left;font-size:17px}
+.ric__main b{display:block;font-weight:600;overflow-wrap:anywhere}
+.ric__main small{display:block;color:var(--text2);font-size:15px}
+.ric__main small.ric__macro{font-size:13px}
+.ric__ico{background:var(--tint);color:var(--tint-ink)}
+.ric__apri{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:var(--text2)}
+.ric__apri .i{width:20px;height:20px;transition:transform .2s ease}
+.ric__apri[aria-expanded="true"] .i{transform:rotate(90deg)}
+.food--ricetta{padding-left:10px;background:linear-gradient(var(--tint-ink),var(--tint-ink)) 3px 10px / 2px calc(100% - 20px) no-repeat}
+/* dentro una ricetta la foto è un po' più piccola: il rientro non toglie spazio al nome */
+.food--ricetta .food__main{grid-template-columns:32px minmax(0,1fr);gap:10px}
+.food--ricetta .th{width:32px;height:32px;border-radius:8px}
+.empty--ricetta{padding-left:10px}
+.alt__ric{display:flex;align-items:center;gap:6px;margin-top:6px;color:var(--text2);font-size:15px;font-weight:600}
+.alt__ric .i{width:16px;height:16px}
+/* la scheda della ricetta: da leggere mentre cucini, testo grande */
+.ricetta__info{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:8px;color:var(--text2);font-size:17px}
+.ricetta__info span{display:inline-flex;align-items:center;gap:6px}
+.ricetta__info .i{width:18px;height:18px}
+.ing{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:56px;padding:6px 0;border:0;border-top:.5px solid var(--line);background:none;color:var(--text);text-align:left;font-size:17px}
+.card > .ing:first-child{border-top:0}
+.ing__n{min-width:0;overflow-wrap:anywhere}
+.ing__q{font-weight:600;text-align:right}
+.passi{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.passo{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:start;gap:12px;width:100%;padding:14px 16px;border:0;border-radius:14px;background:var(--card);color:var(--text);text-align:left;font-size:20px;line-height:1.45}
+.passo__n{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--tint);color:var(--tint-ink);font-size:16px;font-weight:700}
+.passo__n .i{width:18px;height:18px}
+.passo--fatto .passo__t{color:var(--text2);text-decoration:line-through}
+.passo--fatto .passo__n{background:var(--pri);color:var(--pri-ink)}
+.ricetta__note{padding:14px 16px;border-radius:14px;background:var(--card);font-size:18px;line-height:1.45;white-space:pre-line}
+/* modifica della ricetta: un passaggio per riga, con la maniglia per spostarlo */
+.passi-mod{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.passo-mod{display:grid;grid-template-columns:44px 28px minmax(0,1fr) 44px;align-items:start;gap:4px;padding:6px 4px;border-radius:12px;background:var(--card)}
+.passo-mod .passo__n{width:28px;height:28px;margin-top:10px;font-size:14px}
+.passo-mod .grip{margin-top:2px}
+.passo-mod .passo__in{height:auto;min-height:48px;padding:12px;resize:none;font:17px/1.4 var(--font);box-shadow:none;background:var(--fill);overflow:hidden}
+.passo__via{display:grid;place-items:center;width:44px;height:44px;margin-top:2px;border:0;border-radius:50%;background:none;color:var(--text2)}
+.passo__via .i{width:18px;height:18px}
+.area.area--note{min-height:96px;font:17px/1.4 var(--font);resize:vertical}
 .meal__alt{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px 6px 0;border-top:.5px solid var(--line);color:var(--text2);font-size:15px}
 .meal__alt .pill{display:inline-flex;align-items:center;gap:6px}
 .libero{display:grid;gap:4px;width:100%;padding:10px 12px 8px 0;border:0;border-top:.5px solid var(--line);background:none;text-align:left;font-size:17px}

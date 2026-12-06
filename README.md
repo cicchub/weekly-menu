@@ -15,7 +15,7 @@ se lo colleghi nelle Impostazioni, in un repository GitHub **privato** separato 
 |---|---|
 | `index.html` | la pagina, tutto il CSS (colori in variabili, chiaro e scuro) e la Content Security Policy |
 | `app.js` | l'interfaccia: pagine, pannelli, gesti |
-| `piano.js` | la logica senza interfaccia: importazione, totali, obiettivi, spesa, unità, ricerca, consigli. Si prova con Node |
+| `piano.js` | la logica senza interfaccia: importazione, totali, obiettivi, spesa, unità, ricerca, consigli, ricette nei pasti. Si prova con Node |
 | `archivio.js` | la memoria del telefono, l'unione delle modifiche e la sincronizzazione con GitHub |
 | `icone.js` | le icone di [Lucide](https://lucide.dev) 1.77.0 usate dall'app, con la loro licenza |
 | `sw.js` | il service worker: l'app si apre anche senza rete |

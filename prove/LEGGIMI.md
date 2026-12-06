@@ -30,9 +30,11 @@ Alla fine ogni file scrive quante prove sono riuscite e quante fallite; se una f
 - le modifiche non retroattive: i pasti mangiati e i giorni passati tengono i valori di allora;
 - le unità di misura (grammi, millilitri, pezzi), la ricerca tollerante e la lettura del testo dell'etichetta;
 - la regola dei nomi «Nome alimento (Marca)»;
-- il reparto proposto per gli alimenti nuovi, a mano e dall'importazione.
+- il reparto proposto per gli alimenti nuovi, a mano e dall'importazione;
+- le ricette dentro i pasti: importazione (pasto e alternative, errori, piani senza ricette), alimenti dentro e fuori,
+  totali, spesa e preparazioni che li contano, eliminazione con «Annulla», scambio con un'alternativa.
 
-`test-archivio.js` prova l'unione delle modifiche, con le stesse regole che usa l'app, e la sincronizzazione con un finto
+`test-archivio.js` prova l'unione delle modifiche, con le stesse regole che usa l'app (anche per le ricette nei pasti), e la sincronizzazione con un finto
 GitHub in memoria: primo collegamento, telefono nuovo, modifiche da due dispositivi, conflitti, invii incrociati, token
 rifiutato, troppe richieste, ripristino da copia, repository vuoto, file rovinato sul telefono o su GitHub, LEGGIMI da
 aggiornare, numero di chiamate a GitHub, dati arrivati mentre un pannello è aperto, rete che si blocca a metà risposta,

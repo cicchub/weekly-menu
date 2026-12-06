@@ -863,14 +863,15 @@ function mealNode(key, day, mid, m) {
       h('span', { class: 'libero__s', text: 'Stima: ' + MACROS.map((x) => (x.key === 'kcal' ? fmt0(sm.kcal) + ' kcal' : fmt0(sm[x.key]) + ' g ' + lc(x.name))).join(', ') })));
     return sec;
   }
-  if (!items.length) aggiungi(sec, h('p', { class: 'empty', text: 'Vuoto. Tocca il più per aggiungere.' }));
-  for (const { id: eid, e } of items) {
+  if (!items.length && !P.ricetteDi(m).length) aggiungi(sec, h('p', { class: 'empty', text: 'Vuoto. Tocca il più per aggiungere.' }));
+  /* una riga di alimento; dentro = sta in una ricetta aperta, ed è rientrata sotto di lei */
+  const rigaVoce = (eid, e, dentro) => {
     const a = cibo(e.cibo); const st = P.passoDi(a); const v = scaleVoce(e); const nm = nomeDi(e.cibo);
     const q = P.quantitaParti(a, e.g);
     const cambia = (g) => { e.g = arrotondaG(g); salvaGiorno(key); render(); };
     const qv = h('button', { type: 'button', class: 'qty__v', 'data-k': 'qty-' + mid + '-' + eid, 'aria-label': 'Quantità di ' + nm + ': ' + q.corta + (q.nota ? ', ' + q.nota : '') + '. Tocca per scriverla',
       onclick: () => scriviQuantita(qv, a, e.g, cambia) }, q.corta);
-    const fronte = h('div', { class: 'food sw-fronte', 'data-entry': eid },
+    const fronte = h('div', { class: 'food sw-fronte' + (dentro ? ' food--ricetta' : ''), 'data-entry': eid },
       h('button', { type: 'button', class: 'food__main', 'data-k': 'food-' + mid + '-' + eid, onclick: () => openEdit(mid, eid) }, thumb(e.cibo),
         h('span', null, h('b', { text: nm }), h('small', { text: (q.nota ? q.nota + ' · ' : '') + fmt0(v.kcal) + ' kcal' }))),
       h('div', { class: 'qty' },
@@ -881,7 +882,23 @@ function mealNode(key, day, mid, m) {
       const tolto = clona(m.alimenti[eid]); delete m.alimenti[eid]; salvaGiorno(key); render();
       avviso('«' + nm + '» tolto dal pasto.', { etichetta: 'Annulla', fn: () => { const mm = getDay(key).pasti[mid]; if (!isObj(mm)) return; if (!isObj(mm.alimenti)) mm.alimenti = {}; mm.alimenti[eid] = tolto; salvaGiorno(key); render(); } });
     }));
+  };
+  /* prima le ricette, ognuna una riga sola che si apre e si chiude; poi gli alimenti fuori da ogni ricetta */
+  for (const { id: rid, r } of P.ricetteDi(m)) {
+    const tr = P.totaleRicetta(m, rid, ANAG); const dentro = P.vociRicetta(m, rid); const aperta = !!r.aperta;
+    aggiungi(sec, h('div', { class: 'ric' + (aperta ? ' ric--aperta' : ''), 'data-ricetta': rid },
+      h('button', { type: 'button', class: 'ric__main', 'data-k': 'ric-' + mid + '-' + rid, 'aria-label': 'Ricetta ' + r.nome + ': ' + fmt0(tr.kcal) + ' kcal, ' + (dentro.length === 1 ? '1 alimento' : dentro.length + ' alimenti') + '. Apri la ricetta', onclick: () => openRicetta(mid, rid) },
+        h('span', { class: 'th th--ico ric__ico', 'aria-hidden': 'true' }, icon('chef-hat')),
+        h('span', null, h('b', { text: r.nome }), h('small', { text: fmt0(tr.kcal) + ' kcal' }),
+          h('small', { class: 'ric__macro', text: MACROS.slice(1).map((x) => x.short + ' ' + fmtM(x, tr[x.key])).join(' · ') + ' g' }))),
+      h('button', { type: 'button', class: 'ric__apri', 'data-k': 'ric-apri-' + mid + '-' + rid, 'aria-expanded': String(aperta), 'aria-label': (aperta ? 'Chiudi' : 'Apri') + ' gli alimenti della ricetta ' + r.nome,
+        onclick: () => { if (aperta) delete r.aperta; else r.aperta = true; salvaGiorno(key, 'ricetta ' + (aperta ? 'chiusa' : 'aperta') + ' ' + ddmm(key)); render(); } }, icon('chev'))));
+    if (aperta) {
+      if (!dentro.length) aggiungi(sec, h('p', { class: 'empty empty--ricetta', text: 'Nessun alimento: aprila e aggiungine.' }));
+      for (const { id: eid, e } of dentro) rigaVoce(eid, e, true);
+    }
   }
+  for (const { id: eid, e } of P.vociSciolte(m)) rigaVoce(eid, e, false);
   if (alts.length) aggiungi(sec, h('div', { class: 'meal__alt' },
     h('span', { text: alts.length === 1 ? '1 alternativa' : alts.length + ' alternative' }),
     h('button', { type: 'button', class: 'pill pill--soft', 'data-k': 'cambia-' + mid, onclick: () => openAlternatives(mid) }, icon('swap'), 'Cambia')));
@@ -945,6 +962,7 @@ function dopoChiusura() {
   sheet.style.transform = ''; sheet.style.transition = '';
   salvaInSospeso();
   sheetTipo = null; sheetDraw = null;
+  tieniAcceso(false); /* lo schermo torna a spegnersi da solo */
   arch.occupato(false);
   if (ricaricaDopo) { ricaricaDopo = false; carica(); }
   render();
@@ -986,6 +1004,7 @@ function annullaPannello() {
 }
 function mostraPannello(voce, tieniScroll) {
   const y = sheet.scrollTop;
+  tieniAcceso(false); /* la scheda della ricetta lo riaccende quando si disegna */
   sheetTipo = voce.tipo; sheetDraw = null; voce.sporco = null; voce.salva = null; voce.annulla = null; voce.elimina = null; voce.etichettaElimina = null;
   arch.occupato(pila.some((v) => v.tipo === 'modifica'));
   $('#sheetTitle').textContent = voce.titolo;
@@ -1228,6 +1247,7 @@ function openMealBreakdown(mealId) {
         } else kids.push(h('p', { class: 'hint', text: 'Questo pasto è ancora vuoto.' }));
         kids.push(h('div', { class: 'acts' },
           h('button', { type: 'button', class: 'pill pill--wide', 'data-k': 'pasto-aggiungi', onclick: () => openAdd(mealId) }, icon('plus'), 'Aggiungi alimento'),
+          h('button', { type: 'button', class: 'pill pill--plain pill--wide', 'data-k': 'pasto-ricetta', onclick: () => openNuovaRicetta(mealId) }, icon('chef-hat'), 'Nuova ricetta'),
           eaten,
           h('button', { type: 'button', class: 'pill pill--plain pill--wide', 'data-k': 'pasto-libero', onclick: () => {
             /* gli alimenti restano da parte: tornando indietro si ritrovano */
@@ -1243,8 +1263,188 @@ function openMealBreakdown(mealId) {
   });
 }
 /* alternative: le mostro con i loro macro e con un tocco le scambio */
-function vociNode(alimenti) {
-  return h('div', { class: 'alt__voci' }, P.vociDi({ alimenti }).map(({ e }) => h('div', { class: 'alt__v' }, thumb(e.cibo), h('span', { text: nomeDi(e.cibo) }), h('b', { text: fmt0(e.g) + ' g' }))));
+/* gli alimenti di un pasto o di un'alternativa: prima ogni ricetta con il suo nome e i suoi alimenti, poi gli altri */
+function vociNode(m) {
+  const riga = ({ e }) => h('div', { class: 'alt__v' }, thumb(e.cibo), h('span', { text: nomeDi(e.cibo) }), h('b', { text: fmt0(e.g) + ' g' }));
+  return h('div', { class: 'alt__voci' },
+    P.ricetteDi(m).flatMap(({ id, r }) => [h('p', { class: 'alt__ric' }, icon('chef-hat'), r.nome), ...P.vociRicetta(m, id).map(riga)]),
+    P.vociSciolte(m).map(riga));
+}
+
+/* ---------- ricette dentro i pasti ----------
+   Come le sezioni nelle righe di un ordine di Odoo: un titolo che raggruppa alcuni alimenti del pasto. Non c'è un archivio
+   di ricette: ognuna esiste solo nel suo pasto. Gli alimenti restano nel pasto («ricetta» dice in quale stanno) e contano
+   come tutti gli altri */
+const ricettaDi = (k, mid, rid) => { const m = getDay(k).pasti[mid]; return isObj(m) && isObj(m.ricette) && isObj(m.ricette[rid]) ? { m, r: m.ricette[rid] } : null; };
+/* lo schermo resta acceso mentre la scheda della ricetta è aperta, se il browser lo permette (Wake Lock); se no, pazienza */
+let luceAccesa = null; let luceVoluta = false;
+async function tieniAcceso(si) {
+  luceVoluta = si;
+  try {
+    if (si && !luceAccesa && navigator.wakeLock && document.visibilityState === 'visible') {
+      const l = await navigator.wakeLock.request('screen');
+      if (!luceVoluta) { l.release().catch(() => {}); return; }
+      luceAccesa = l; l.addEventListener('release', () => { if (luceAccesa === l) luceAccesa = null; });
+    } else if (!si && luceAccesa) { const l = luceAccesa; luceAccesa = null; await l.release(); }
+  } catch (e) { luceAccesa = null; /* non permesso (risparmio energetico, browser vecchio): lo schermo si spegne come sempre */ }
+}
+/* eliminare una ricetta: si chiede se togliere anche i suoi alimenti o lasciarli nel pasto; subito dopo si può annullare */
+async function eliminaRicettaChiedendo(k, mid, rid) {
+  const x = ricettaDi(k, mid, rid); if (!x) return false;
+  const n = P.vociRicetta(x.m, rid).length;
+  const v = n ? await chiedi('Eliminare la ricetta «' + x.r.nome + '»?', (n === 1 ? 'Ha 1 alimento.' : 'Ha ' + n + ' alimenti.') + ' Puoi toglierli dal pasto insieme alla ricetta, oppure lasciarli nel pasto come alimenti normali.', [
+    { v: 'tutto', testo: 'Elimina anche gli alimenti', cls: 'pill pill--danger pill--wide' },
+    { v: 'lascia', testo: 'Lascia gli alimenti nel pasto', cls: 'pill pill--plain pill--wide' },
+    { v: null, testo: 'Annulla', cls: 'textbtn' }])
+    : ((await confermaEliminazione('la ricetta «' + x.r.nome + '»', 'Non ha alimenti. Subito dopo puoi ancora annullare.')) ? 'tutto' : null);
+  if (!v) return false;
+  const tolta = P.eliminaRicetta(x.m, rid, v === 'tutto');
+  salvaGiorno(k, 'ricetta tolta ' + ddmm(k));
+  avviso('Ricetta «' + tolta.ricetta.nome + '» eliminata' + (n && v === 'lascia' ? ': gli alimenti restano nel pasto.' : '.'), { etichetta: 'Annulla', fn: () => {
+    const mm = getDay(k).pasti[mid]; if (!isObj(mm)) return; P.rimettiRicetta(mm, tolta); salvaGiorno(k, 'ricetta rimessa ' + ddmm(k)); render(); if (sheetDraw) sheetDraw();
+  } });
+  return true;
+}
+/* la scheda della ricetta, da sfogliare mentre cucini: titolo, tempo e dosi, ingredienti con le quantità del pasto,
+   passaggi grandi da spuntare (la spunta non si salva), note */
+function openRicetta(mid, rid) {
+  const k = state.date; const x0 = ricettaDi(k, mid, rid); if (!x0) return;
+  const fatti = new Set();
+  openSheet(x0.r.nome, (body) => {
+    const voce = pannello();
+    const draw = () => {
+      const x = ricettaDi(k, mid, rid);
+      if (!x) { riempi(body, h('p', { class: 'hint', text: 'Questa ricetta non c’è più.' })); tieniAcceso(false); return; }
+      const { m, r } = x; $('#sheetTitle').textContent = r.nome; voce.titolo = r.nome;
+      tieniAcceso(true);
+      const dentro = P.vociRicetta(m, rid); const t = P.totaleRicetta(m, rid, ANAG);
+      const info = [r.tempo_min ? h('span', null, icon('clock'), r.tempo_min + ' min') : null, r.dosi ? h('span', null, icon('users'), /^\d+([.,]\d+)?$/.test(r.dosi) ? (+r.dosi.replace(',', '.') === 1 ? '1 dose' : r.dosi + ' dosi') : r.dosi) : null].filter(Boolean);
+      const passaggi = Array.isArray(r.passaggi) ? r.passaggi : [];
+      riempi(body,
+        info.length ? h('p', { class: 'ricetta__info' }, info) : null,
+        macroRiga(t),
+        h('p', { class: 'sub', text: 'Ingredienti, ' + toMeal(mid, m) }),
+        dentro.length ? h('div', { class: 'card' }, dentro.map(({ id, e }) => h('button', { type: 'button', class: 'ing', 'data-k': 'ing-' + id, onclick: () => openEdit(mid, id) },
+          thumb(e.cibo), h('span', { class: 'ing__n', text: nomeDi(e.cibo) }), h('b', { class: 'ing__q', text: P.quantitaDi(cibo(e.cibo), e.g) }))))
+          : h('p', { class: 'hint', text: 'Ancora nessun alimento in questa ricetta.' }),
+        h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pill pill--plain pill--wide', 'data-k': 'ric-aggiungi', onclick: () => openAdd(mid, false, rid) }, icon('plus'), 'Aggiungi un alimento')),
+        h('p', { class: 'sub', text: 'Passaggi' }),
+        passaggi.length ? h('ol', { class: 'passi' }, passaggi.map((testo, i) => h('li', null, h('button', { type: 'button', class: 'passo' + (fatti.has(i) ? ' passo--fatto' : ''), role: 'checkbox', 'aria-checked': String(fatti.has(i)), 'data-k': 'passo-' + i,
+          onclick: () => { if (fatti.has(i)) fatti.delete(i); else fatti.add(i); draw(); } }, h('span', { class: 'passo__n', 'aria-hidden': 'true' }, fatti.has(i) ? icon('check') : String(i + 1)), h('span', { class: 'passo__t', text: testo })))))
+          : h('p', { class: 'hint', text: 'Nessun passaggio scritto. Li aggiungi con «Modifica la ricetta».' }),
+        r.note ? [h('p', { class: 'sub', text: 'Note' }), h('p', { class: 'ricetta__note', text: r.note })] : null,
+        h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pill pill--wide', 'data-k': 'ric-modifica', onclick: () => openModificaRicetta(mid, rid) }, 'Modifica la ricetta')));
+    };
+    voce.elimina = async () => { if (await eliminaRicettaChiedendo(k, mid, rid)) tornaIndietro(); };
+    voce.etichettaElimina = 'Elimina la ricetta';
+    sheetDraw = draw;
+    draw();
+  }, 'vista');
+}
+/* modificare una ricetta: nome, tempo, dosi, passaggi (da scrivere e riordinare con la maniglia) e note.
+   Salvataggio come nel resto dell'app: nuvola per salvare, X per annullare, uscendo si salva da solo */
+function openModificaRicetta(mid, rid, nuova) {
+  const k = state.date; const x0 = ricettaDi(k, mid, rid); if (!x0) return;
+  openSheet(nuova ? 'Nuova ricetta' : 'Modifica la ricetta', (body) => {
+    const voce = pannello();
+    const prima = { nome: x0.r.nome, tempo_min: x0.r.tempo_min || null, dosi: x0.r.dosi || '', note: x0.r.note || '', passaggi: Array.isArray(x0.r.passaggi) ? x0.r.passaggi.slice() : [] };
+    const b = clona(prima); if (!b.passaggi.length) b.passaggi.push('');
+    const pulita = () => ({ nome: b.nome.trim(), tempo_min: b.tempo_min || null, dosi: String(b.dosi || '').trim(), note: b.note.trim(), passaggi: b.passaggi.map((x) => x.trim()).filter(Boolean) });
+    let era = false;
+    const sporco = () => nuova || JSON.stringify(pulita()) !== JSON.stringify(prima);
+    const cambia = () => { const s = sporco(); if (s !== era) { era = s; segnaModifica(); } };
+    const esito = h('p', { class: 'hint', role: 'status' });
+    const nome = h('input', { class: 'field', type: 'text', value: b.nome, autocomplete: 'off', autocapitalize: 'sentences', 'aria-label': 'Nome della ricetta', 'data-k': 'ric-nome', placeholder: 'Per esempio: Burrito di tacchino' });
+    nome.addEventListener('input', () => { b.nome = nome.value; cambia(); });
+    const tempo = numeroField(b.tempo_min, 'Tempo in minuti', (v) => { b.tempo_min = v && v > 0 ? Math.round(v) : null; cambia(); });
+    const dosi = h('input', { class: 'field', type: 'text', value: b.dosi, autocomplete: 'off', 'aria-label': 'Dosi', 'data-k': 'ric-dosi', placeholder: 'Per esempio: 2' });
+    dosi.addEventListener('input', () => { b.dosi = dosi.value; cambia(); });
+    const note = h('textarea', { class: 'field area area--note', rows: '3', 'aria-label': 'Note', 'data-k': 'ric-note' }); note.value = b.note;
+    note.addEventListener('input', () => { b.note = note.value; cambia(); });
+    const lista = h('ol', { class: 'passi-mod' });
+    const altezza = (t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
+    const drawPassi = (fuoco) => {
+      riempi(lista, b.passaggi.map((testo, i) => {
+        const t = h('textarea', { class: 'field passo__in', rows: '1', 'aria-label': 'Passaggio ' + (i + 1), 'data-k': 'passo-in-' + i, placeholder: 'Che cosa fare' }); t.value = testo;
+        t.addEventListener('input', () => { b.passaggi[i] = t.value; altezza(t); cambia(); });
+        dopoRender.push(() => altezza(t)); requestAnimationFrame(() => altezza(t));
+        return h('li', { class: 'passo-mod', 'data-i': String(i) },
+          h('button', { type: 'button', class: 'grip', 'data-k': 'grip-passo-' + i, 'aria-label': 'Sposta il passaggio ' + (i + 1) + '. Trascina, oppure usa le frecce su e giù' }, icon('menu')),
+          h('span', { class: 'passo__n', 'aria-hidden': 'true', text: String(i + 1) }), t,
+          h('button', { type: 'button', class: 'passo__via', 'data-k': 'passo-via-' + i, 'aria-label': 'Togli il passaggio ' + (i + 1), onclick: () => { b.passaggi.splice(i, 1); if (!b.passaggi.length) b.passaggi.push(''); drawPassi(); cambia(); } }, icon('x')));
+      }));
+      if (fuoco !== undefined) { const t = lista.querySelector('[data-k="passo-in-' + fuoco + '"]'); if (t) t.focus(); }
+    };
+    /* il nuovo ordine dei passaggi è quello delle righe sullo schermo */
+    const ordine = () => { b.passaggi = [...lista.querySelectorAll('.passo-mod')].map((li) => b.passaggi[+li.dataset.i]); drawPassi(); cambia(); };
+    lista.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== undefined && ev.button !== 0) return;
+      const g = ev.target.closest('.grip'); if (!g) return;
+      ev.stopPropagation(); ev.preventDefault();
+      trascinaElemento(g, ev, g.closest('.passo-mod'), lista, {
+        dove: (y) => ({ padre: lista, prima: [...lista.querySelectorAll('.passo-mod:not(.in-volo)')].find((x) => { const r = x.getBoundingClientRect(); return y < r.top + r.height / 2; }) || null }),
+        animabili: (el) => [...lista.querySelectorAll('.passo-mod')].filter((x) => x !== el),
+        fine: ordine,
+      });
+    }, true);
+    lista.addEventListener('keydown', (ev) => {
+      const g = ev.target.closest('.grip'); if (!g || (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown')) return;
+      ev.preventDefault();
+      const i = +g.closest('.passo-mod').dataset.i; const j = i + (ev.key === 'ArrowUp' ? -1 : 1);
+      if (j < 0 || j >= b.passaggi.length) return;
+      [b.passaggi[i], b.passaggi[j]] = [b.passaggi[j], b.passaggi[i]]; drawPassi(); cambia();
+      const n = lista.querySelector('[data-k="grip-passo-' + j + '"]'); if (n) n.focus();
+    });
+    voce.sporco = sporco;
+    voce.salva = async (daUscita) => {
+      const v = pulita();
+      if (!v.nome) return erroreScheda(esito, 'Scrivi il nome della ricetta.', nome);
+      const x = ricettaDi(k, mid, rid); if (!x) return erroreScheda(esito, 'Questa ricetta non c’è più.');
+      const r = x.r; r.nome = v.nome;
+      for (const [c, val] of [['tempo_min', v.tempo_min], ['dosi', v.dosi], ['note', v.note]]) { if (val) r[c] = val; else delete r[c]; }
+      if (v.passaggi.length) r.passaggi = v.passaggi; else delete r.passaggi;
+      salvaGiorno(k, 'ricetta ' + v.nome + ' ' + ddmm(k));
+      Object.assign(prima, v); nuova = false; era = false; segnala(esito, 'ok', '');
+      if (!daUscita) { avviso('Ricetta «' + v.nome + '» salvata.'); tornaIndietro(); }
+      return true;
+    };
+    /* una ricetta appena creata e annullata con la X non resta */
+    if (nuova) voce.annulla = () => { const x = ricettaDi(k, mid, rid); if (x) { P.eliminaRicetta(x.m, rid, false); salvaGiorno(k); } nuova = false; era = false; voce.sporco = () => false; tornaIndietro(); };
+    voce.elimina = async () => { if (await eliminaRicettaChiedendo(k, mid, rid)) { nuova = false; voce.sporco = () => false; chiudiPannelli(); } };
+    voce.etichettaElimina = 'Elimina la ricetta';
+    drawPassi();
+    aggiungi(body,
+      h('p', { class: 'sub', text: 'Nome' }), nome,
+      h('div', { class: 'card stima' }, h('label', { class: 'stima__r' }, h('span', { text: 'Tempo' }), tempo, h('span', { text: 'min' }))),
+      h('p', { class: 'sub', text: 'Dosi' }), dosi,
+      h('p', { class: 'sub', text: 'Passaggi' }), lista,
+      h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pill pill--plain', 'data-k': 'passo-nuovo', onclick: () => { b.passaggi.push(''); drawPassi(b.passaggi.length - 1); cambia(); } }, icon('plus'), 'Aggiungi un passaggio')),
+      h('p', { class: 'hint', text: 'Trascina un passaggio con la maniglia per cambiarne il posto.' }),
+      h('p', { class: 'sub', text: 'Note' }), note, esito);
+    if (nuova) setTimeout(() => { try { nome.focus(); } catch (e) { /* niente */ } }, 50);
+  }, 'modifica');
+}
+/* «Nuova ricetta» nel pasto: chiede il nome, poi si aggiungono gli alimenti dentro */
+function openNuovaRicetta(mid) {
+  const k = state.date; const m = getDay(k).pasti[mid]; if (!isObj(m)) return;
+  openSheet('Nuova ricetta', (body) => {
+    const nome = h('input', { class: 'field', type: 'text', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'next', 'aria-label': 'Nome della ricetta', 'data-k': 'ric-nuova-nome', placeholder: 'Per esempio: Burrito di tacchino' });
+    const esito = h('p', { class: 'hint', role: 'status' });
+    const crea = () => {
+      const n = nome.value.trim(); if (!n) { erroreScheda(esito, 'Scrivi il nome della ricetta.', nome); return; }
+      const mm = getDay(k).pasti[mid]; if (!isObj(mm)) return;
+      const rid = nuovoId('r'); if (!isObj(mm.ricette)) mm.ricette = {};
+      mm.ricette[rid] = { nome: n, aperta: true };
+      salvaGiorno(k, 'ricetta nuova ' + n + ' ' + ddmm(k));
+      avviso('Ricetta «' + n + '» creata: ora aggiungi i suoi alimenti.');
+      openAdd(mid, true, rid);
+    };
+    nome.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); crea(); } });
+    aggiungi(body, h('p', { class: 'hint', text: 'Una ricetta raggruppa alcuni alimenti di questo pasto sotto un titolo, con i passaggi per prepararla. Esiste solo in questo pasto.' }),
+      h('p', { class: 'sub', text: 'Nome' }), nome, esito,
+      h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pill pill--wide', 'data-k': 'ric-crea', onclick: crea }, 'Crea e aggiungi gli alimenti')));
+    setTimeout(() => { try { nome.focus(); } catch (e) { /* niente */ } }, 50);
+  });
 }
 function macroRiga(t, rif) {
   return h('div', { class: 'effs' }, MACROS.map((x) => h('span', { class: 'eff' }, macroTag(x, x.key === 'kcal' ? 'kcal' : lc(x.name)), ' ' + fmtM(x, t[x.key]) + (x.key === 'kcal' ? '' : ' g') + (rif ? ' (' + signed(t[x.key] - rif[x.key]) + ')' : ''))));
@@ -1256,12 +1456,12 @@ function openAlternatives(mealId) {
       const m = day.pasti[mealId]; if (!isObj(m)) return;
       const ora = P.totaleVoci(m.alimenti, ANAG);
       const kids = [h('p', { class: 'hint', text: m.nome + ': scegli cosa mangiare. Il pasto attuale diventa un’alternativa, così puoi sempre tornare indietro.' }),
-        h('div', { class: 'card alt alt--ora' }, h('p', { class: 'alt__t', text: 'Adesso' }), vociNode(m.alimenti), macroRiga(ora))];
+        h('div', { class: 'card alt alt--ora' }, h('p', { class: 'alt__t', text: 'Adesso' }), vociNode(m), macroRiga(ora))];
       alternativeDi(m).forEach(([aid, a], i) => {
         const t = P.totaleVoci(a.alimenti, ANAG);
-        kids.push(h('div', { class: 'card alt' }, h('p', { class: 'alt__t', text: 'Alternativa ' + (i + 1) }), vociNode(a.alimenti), macroRiga(t, ora),
+        kids.push(h('div', { class: 'card alt' }, h('p', { class: 'alt__t', text: 'Alternativa ' + (i + 1) }), vociNode(a), macroRiga(t, ora),
           h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pill pill--wide', onclick: () => {
-            const tmp = m.alimenti; m.alimenti = a.alimenti; a.alimenti = tmp;
+            P.scambiaAlternativa(m, a); /* con le loro ricette */
             salvaGiorno(k, 'alternativa ' + ddmm(k)); avviso('Fatto: ' + lc(m.nome) + ' cambiato.'); draw();
           } }, 'Scegli questa'))));
       });
@@ -1294,17 +1494,20 @@ function openAddMeal() {
   });
 }
 
-/* aggiunta di alimenti: si cerca e si tocca «+» */
-function openAdd(mealId, sostituisci) {
+/* aggiunta di alimenti: si cerca e si tocca «+». Con ricetta (il suo id) gli alimenti entrano in quella ricetta del pasto */
+function openAdd(mealId, sostituisci, ricetta) {
   const k = state.date; const day = getDay(k); const m = day.pasti[mealId]; if (!isObj(m)) return;
+  const ric = ricetta && isObj(m.ricette) && isObj(m.ricette[ricetta]) ? m.ricette[ricetta] : null;
+  const dove = ric ? 'nella ricetta «' + ric.nome + '»' : toMeal(mealId, m);
+  const nuovaVoce = (cibo, g) => (ric ? { cibo, g, ricetta } : { cibo, g });
   /* creato il nuovo alimento, entra nel pasto e si torna alla ricerca */
   const creaENelPasto = (nome) => openAlimento(null, { nome, poi: (id, naviga) => {
     const mm = getDay(k).pasti[mealId]; if (!isObj(mm)) { if (naviga) tornaIndietro(); return; }
     if (!isObj(mm.alimenti)) mm.alimenti = {};
-    mm.alimenti[nuovoId()] = { cibo: id, g: +ANAG[id].porzione_g || 100 }; salvaGiorno(k);
-    avviso('«' + ANAG[id].nome + '» creato e aggiunto ' + toMeal(mealId, m) + '.'); if (naviga) tornaIndietro();
+    mm.alimenti[nuovoId()] = nuovaVoce(id, +ANAG[id].porzione_g || 100); salvaGiorno(k);
+    avviso('«' + ANAG[id].nome + '» creato e aggiunto ' + dove + '.'); if (naviga) tornaIndietro();
   } });
-  openSheet('Aggiungi ' + toMeal(mealId, m), (body) => {
+  openSheet(ric ? 'Aggiungi a «' + ric.nome + '»' : 'Aggiungi ' + toMeal(mealId, m), (body) => {
     if (!Object.keys(ANAG).length) {
       aggiungi(body, h('p', { class: 'lead', text: 'L’anagrafica è ancora vuota. Crea qui il primo alimento: lo aggiungo subito al pasto. Oppure importa il piano della settimana.' }),
         h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pill pill--wide', onclick: () => creaENelPasto('') }, '+ Nuovo alimento'),
@@ -1313,7 +1516,7 @@ function openAdd(mealId, sostituisci) {
     }
     const input = h('input', { class: 'field', type: 'search', autocomplete: 'off', enterkeyhint: 'search', placeholder: 'Cerca: nome, marca o reparto', 'aria-label': 'Cerca un alimento', 'data-k': 'add-cerca' });
     const listBox = h('div');
-    const add = (food, g) => { const mm = getDay(k).pasti[mealId]; if (!isObj(mm)) return; if (!isObj(mm.alimenti)) mm.alimenti = {}; mm.alimenti[nuovoId()] = { cibo: food, g }; salvaGiorno(k); };
+    const add = (food, g) => { const mm = getDay(k).pasti[mealId]; if (!isObj(mm)) return; if (!isObj(mm.alimenti)) mm.alimenti = {}; mm.alimenti[nuovoId()] = nuovaVoce(food, g); salvaGiorno(k); };
     const draw = () => {
       const q = input.value.trim();
       const ids = P.cerca(q, ANAG);
@@ -1322,7 +1525,7 @@ function openAdd(mealId, sostituisci) {
         const piu = h('button', { type: 'button', class: 'piu', 'data-k': 'add-' + id, 'aria-label': 'Aggiungi «' + f.nome + '», ' + qt }, icon('plus'));
         piu.addEventListener('click', () => {
           add(id, porz); riempi(piu, icon('check')); piu.classList.add('piu--fatto'); piu.setAttribute('aria-label', '«' + f.nome + '» aggiunto');
-          avviso('«' + f.nome + '» aggiunto ' + toMeal(mealId, m) + ': ' + qt + '.');
+          avviso('«' + f.nome + '» aggiunto ' + dove + ': ' + qt + '.');
           setTimeout(() => { riempi(piu, icon('plus')); piu.classList.remove('piu--fatto'); piu.setAttribute('aria-label', 'Aggiungi «' + f.nome + '», ' + qt); }, 1200);
         });
         return h('div', { class: 'pick pick--add' }, thumb(id), h('span', null, f.nome, h('small', { text: 'Porzione abituale: ' + qt + ' · ' + fmt0(scale(id, porz).kcal) + ' kcal' })), piu);
@@ -1337,6 +1540,21 @@ function openAdd(mealId, sostituisci) {
   }, 'modifica', { sostituisci: !!sostituisci });
 }
 
+/* nella scheda di un alimento del pasto: in quale ricetta sta. Spostarlo dentro o fuori da una ricetta vale subito */
+function sceltaRicetta(k, mid, m, en) {
+  const ricette = P.ricetteDi(m); if (!ricette.length) return null;
+  const ora = en.ricetta && ricette.some((x) => x.id === en.ricetta) ? en.ricetta : '';
+  const sel = h('select', { class: 'field', 'aria-label': 'Ricetta', 'data-k': 'edit-ricetta' },
+    h('option', { value: '', selected: ora ? null : true }, 'Nessuna: alimento del pasto'),
+    ricette.map(({ id, r }) => h('option', { value: id, selected: ora === id ? true : null }, r.nome)));
+  sel.addEventListener('change', () => {
+    if (sel.value) en.ricetta = sel.value; else delete en.ricetta;
+    salvaGiorno(k, 'ricetta ' + ddmm(k));
+    const r = sel.value ? m.ricette[sel.value] : null;
+    avviso(r ? 'Ora sta nella ricetta «' + r.nome + '».' : 'Ora è un alimento del pasto, fuori dalle ricette.');
+  });
+  return h('div', null, h('p', { class: 'sub', text: 'Ricetta' }), sel, h('p', { class: 'hint', text: 'Sposta l’alimento in una ricetta del pasto, o fuori.' }));
+}
 /* un alimento di un pasto: il pannello dell'alimento con la quantità */
 function openEdit(mealId, eid) {
   const k = state.date; const m = getDay(k).pasti[mealId];
@@ -1402,7 +1620,7 @@ function riepilogo(I) {
   const st = P.stato(A, I.risposte);
   const C = anteprima(I);
   aggiungi(out, h('h2', { class: 'riep__h', text: 'Riepilogo' }));
-  if (A.dal) aggiungi(out, h('p', { class: 'lead', text: (A.dal === A.al ? 'Il ' + dayMonth(A.dal) : 'Dal ' + dayMonth(A.dal) + ' al ' + dayMonth(A.al)) + ': ' + A.giorni.length + (A.giorni.length === 1 ? ' giorno' : ' giorni') + ', ' + A.nuovi.length + (A.nuovi.length === 1 ? ' alimento nuovo' : ' alimenti nuovi') + '. Non ho ancora salvato niente.' }));
+  if (A.dal) aggiungi(out, h('p', { class: 'lead', text: (A.dal === A.al ? 'Il ' + dayMonth(A.dal) : 'Dal ' + dayMonth(A.dal) + ' al ' + dayMonth(A.al)) + ': ' + A.giorni.length + (A.giorni.length === 1 ? ' giorno' : ' giorni') + ', ' + A.nuovi.length + (A.nuovi.length === 1 ? ' alimento nuovo' : ' alimenti nuovi') + (A.ricette.length ? ', ' + (A.ricette.length === 1 ? '1 ricetta' : A.ricette.length + ' ricette') : '') + '. Non ho ancora salvato niente.' }));
   if (st.errori.length) aggiungi(out, h('div', { class: 'card info info--err', role: 'alert' }, h('p', { class: 'info__t info__t--ico' }, icon('triangle-alert'), st.errori.length === 1 ? 'Un errore da correggere' : st.errori.length + ' errori da correggere'),
     h('ul', { class: 'elenco' }, st.errori.map((e) => h('li', { text: e }))),
     h('p', { class: 'hint', text: 'Chiedi a Claude di correggere il piano e incollalo di nuovo.' })));
@@ -1432,6 +1650,14 @@ function riepilogo(I) {
       return h('div', { class: 'rg' }, h('span', { class: 'ico', 'aria-hidden': 'true' }, icon(t ? t.ico : 'circle-help')),
         h('span', { class: 'rg__n' }, h('b', { text: giornoBreve(g.data) }), h('small', { text: [t ? t.name : g.tipo, g.serata ? 'serata impegnata' : '', liberi ? (liberi === 1 ? '1 pasto libero' : liberi + ' pasti liberi') : '', alt ? (alt === 1 ? '1 alternativa' : alt + ' alternative') : ''].filter(Boolean).join(' · ') })), dett);
     })));
+  }
+  /* le ricette trovate nei pasti e nelle alternative */
+  if (A.ricette.length) {
+    const nomePasto = (pid) => (P.PASTI.find((x) => x.id === pid) || { nome: pid }).nome;
+    aggiungi(out, h('p', { class: 'sub', text: 'Ricette' }), h('div', { class: 'card' }, A.ricette.map((r) => h('div', { class: 'rg' },
+      h('span', { class: 'ico', 'aria-hidden': 'true' }, icon('chef-hat')),
+      h('span', { class: 'rg__n' }, h('b', { text: r.nome }), h('small', { text: [giornoBreve(r.data) + ', ' + lc(nomePasto(r.pasto)) + (r.alternativa ? ' (alternativa ' + r.alternativa + ')' : ''),
+        r.alimenti === 1 ? '1 alimento' : r.alimenti + ' alimenti', r.passaggi ? (r.passaggi === 1 ? '1 passaggio' : r.passaggi + ' passaggi') : 'senza passaggi'].join(' · ') }))))));
   }
   if (A.nuovi.length) {
     aggiungi(out, h('p', { class: 'sub', text: 'Alimenti nuovi' }), h('div', { class: 'card' }, A.nuovi.map((n) => {
@@ -1494,7 +1720,7 @@ async function salvaPiano(I) {
     rigeneraSpesa(A.dal, A.al, true);
     state.imp = null; state.settimana = mondayOf(A.dal);
     if (!tuttoOk) { avvisoErrore('Il piano è salvato solo in parte: la memoria del telefono è piena. Libera spazio (per esempio togliendo foto) e importalo di nuovo.'); go('settimana'); return; }
-    avviso('Piano salvato: ' + Object.keys(C.giorni).length + ' giorni' + (Object.keys(C.alimentiNuovi).length ? ', ' + Object.keys(C.alimentiNuovi).length + ' alimenti nuovi' : '') + '. Lista della spesa aggiornata.');
+    avviso('Piano salvato: ' + (Object.keys(C.giorni).length === 1 ? '1 giorno' : Object.keys(C.giorni).length + ' giorni') + (Object.keys(C.alimentiNuovi).length ? ', ' + Object.keys(C.alimentiNuovi).length + ' alimenti nuovi' : '') + '. Lista della spesa aggiornata.');
     go('settimana');
   } catch (e) {
     I.lavoro = false; avviso(e.message || 'Non sono riuscito a salvare il piano'); render();
@@ -2244,6 +2470,7 @@ function openAlimento(id, opts) {
         nota,
         h('div', { class: 'acts' }, scorciatoie.map(([label, g]) => h('button', { type: 'button', class: 'pill pill--plain', onclick: () => set(g) }, label))),
         impact,
+        sceltaRicetta(k, pasto.mealId, m, en),
         h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pill pill--plain pill--wide', 'data-k': 'edit-togli', onclick: async () => {
           /* le modifiche alla scheda dell'alimento si salvano prima, come uscendo: se non si può, la scheda resta aperta */
           if (!(await lasciaPannello(voce))) return;
@@ -2807,7 +3034,7 @@ window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); }
 /* quando l'app va in secondo piano provo a inviare subito; quando torna, controllo GitHub */
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { salvaInSospeso(); arch.adesso(); }
-  else { controllaGiorno(); controllaSpunte(); arch.adesso(); }
+  else { controllaGiorno(); controllaSpunte(); if (luceVoluta) tieniAcceso(true); arch.adesso(); }
 });
 window.addEventListener('pagehide', () => { salvaInSospeso(); arch.adesso(); });
 /* iPhone: chiusa la tastiera, la pagina a volte resta spostata e il dock sembra più in alto. La riallineo */
