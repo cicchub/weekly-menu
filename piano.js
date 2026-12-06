@@ -47,17 +47,18 @@ const repartiInUso = () => REP.slice();
    «Di poco» vuol dire fino a VICINO.kcal_percento per le calorie e VICINO.macro_percento per i macro, sul limite superato */
 const VICINO = { kcal_percento: 5, macro_percento: 10 };
 const R = (min, max) => ({ min, max });
+/* valori di partenza generici, per chi installa l'app da zero: si cambiano in Impostazioni → Obiettivi.
+   Quelli di chi usa l'app sono in obiettivi.json, nel repository privato dei dati, non qui */
 const OBIETTIVI_INIZIALI = {
   schema: 3,
   spiegazione: 'Per ogni tipo di giornata, kcal e grammi di proteine, carboidrati, grassi e fibre come intervallo, con min e max. Dentro l’intervallo un valore è «in obiettivo». Fuori di poco è «vicino» e va bene così: fino a vicino.kcal_percento per cento per le calorie e a vicino.macro_percento per cento per i macro, calcolati sul limite superato. Oltre è «lontano».',
   tipi: {
-    riposo: { nome: 'Riposo', kcal: R(2400, 2600), proteine: R(135, 150), carboidrati: R(280, 300), grassi: R(60, 75), fibre: R(25, 35) },
-    palestra: { nome: 'Palestra', kcal: R(2600, 2800), proteine: R(135, 150), carboidrati: R(330, 360), grassi: R(60, 75), fibre: R(25, 35) },
-    apnea: { nome: 'Apnea', kcal: R(2600, 2800), proteine: R(135, 150), carboidrati: R(330, 360), grassi: R(60, 75), fibre: R(25, 35) },
+    riposo: { nome: 'Riposo', kcal: R(2000, 2200), proteine: R(100, 120), carboidrati: R(230, 260), grassi: R(60, 75), fibre: R(25, 35) },
+    palestra: { nome: 'Palestra', kcal: R(2200, 2400), proteine: R(100, 120), carboidrati: R(270, 300), grassi: R(60, 75), fibre: R(25, 35) },
   },
   vicino: VICINO,
 };
-/* i valori di partenza inventati della versione 2: se sono ancora questi, si sostituiscono con gli intervalli veri */
+/* i valori di partenza inventati della versione 2: se sono ancora questi, si sostituiscono con quelli di partenza */
 const OBIETTIVI_V2_INVENTATI = {
   riposo: { kcal: 2400, proteine: 145, carboidrati: 265, grassi: 80, fibre: 30 },
   palestra: { kcal: 2700, proteine: 150, carboidrati: 335, grassi: 80, fibre: 30 },
@@ -88,7 +89,7 @@ function quantita(g) {
 /* il nome e i nomi precedenti di un alimento (quelli di prima di una revisione) */
 const nomiDi = (a) => [a.nome].concat(Array.isArray(a.nomi_precedenti) ? a.nomi_precedenti : []).filter((x) => typeof x === 'string' && x.trim());
 const PAROLE_VUOTE = new Set(['di', 'del', 'della', 'dello', 'dei', 'degli', 'delle', 'al', 'alla', 'allo', 'ai', 'alle', 'con', 'in', 'da', 'per', 'il', 'la', 'lo', 'le', 'gli', 'un', 'una', 'uno']);
-const normalizza = (s) => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const normalizza = (s) => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const parole = (s) => normalizza(s).split(' ').filter((w) => w && (w.length > 1 || /\d/.test(w)) && !PAROLE_VUOTE.has(w));
 /* due nomi sono «lo stesso nome» se hanno le stesse parole, senza maiuscole, accenti, punteggiatura e articoli */
 const chiaveNome = (s) => parole(s).join(' ') || normalizza(s);
@@ -150,20 +151,32 @@ function marcheNote(anagrafica) {
 }
 const pulisciSpazi = (t) => t.replace(/\s+/g, ' ').replace(/\s+([,.;:)])/g, '$1').replace(/\(\s+/g, '(').replace(/^[\s,;:-]+|[\s,;:-]+$/g, '').trim();
 const maiuscola = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+/* la marca come parola intera, senza contare maiuscole, accenti e parentesi intorno. Ogni espressione si prepara una volta sola */
+const RE_MARCHE = new Map();
+function reMarca(m) {
+  let re = RE_MARCHE.get(m);
+  if (!re) {
+    const esc = m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const forma = esc.replace(/[aàá]/gi, '[aàá]').replace(/[eèé]/gi, '[eèé]').replace(/[iìí]/gi, '[iìí]').replace(/[oòó]/gi, '[oòó]').replace(/[uùúü]/gi, '[uùúü]').replace(/\\ /g, '\\s+');
+    re = new RegExp('(^|[\\s,(\\-])\\(?' + forma + '\\)?(?=$|[\\s,)\\-])', 'i');
+    RE_MARCHE.set(m, re);
+  }
+  return re;
+}
 /* il nome secondo la regola «Nome alimento (Marca)»: trova la marca in qualunque punto del nome e la mette in fondo tra parentesi.
    Un nome già nella forma giusta resta com'è; senza marca riconosciuta resta il nome, con l'iniziale maiuscola */
 function proponiNome(nome, marche) {
   const n0 = pulisciSpazi(String(nome || ''));
   if (!n0) return n0;
-  const lista = (Array.isArray(marche) ? marche : MARCHE).slice().sort((a, b) => b.length - a.length);
+  /* prima le marche dell'elenco, poi quelle imparate dalle parentesi dell'anagrafica: «Pane (integrale)» non fa diventare
+     «integrale» una marca più forte di Barilla */
+  const lunghe = (l) => l.slice().sort((a, b) => b.length - a.length);
+  const tutte = Array.isArray(marche) ? marche : MARCHE;
+  const lista = lunghe(tutte.filter((x) => MARCHE.includes(x))).concat(lunghe(tutte.filter((x) => !MARCHE.includes(x))));
   const fine = n0.match(/^(.*\S)\s*\(([^()]+)\)$/);
   if (fine) return maiuscola(pulisciSpazi(fine[1])) + ' (' + (lista.find((x) => normalizza(x) === normalizza(fine[2])) || fine[2].trim()) + ')';
-  const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   for (const m of lista) {
-    /* la marca come parola intera, senza contare maiuscole, accenti e parentesi intorno */
-    const forma = esc(m).replace(/[aàá]/gi, '[aàá]').replace(/[eèé]/gi, '[eèé]').replace(/[iìí]/gi, '[iìí]').replace(/[oòó]/gi, '[oòó]').replace(/[uùúü]/gi, '[uùúü]').replace(/\\ /g, '\\s+');
-    const re = new RegExp('(^|[\\s,(\\-])\\(?' + forma + '\\)?(?=$|[\\s,)\\-])', 'i');
-    const t = n0.match(re);
+    const t = n0.match(reMarca(m));
     if (!t) continue;
     const resto = pulisciSpazi(n0.slice(0, t.index) + (t[1] === '(' ? '' : t[1]) + ' ' + n0.slice(t.index + t[0].length));
     if (!resto) return n0;
@@ -294,6 +307,15 @@ function giornoVuoto(tipo) {
   for (const p of PASTI) pasti[p.id] = { nome: p.nome, ora: p.ora, mangiato: false, alimenti: {} };
   return { tipo: tipo || 'riposo', serata_impegnata: false, pasti };
 }
+/* regole di unione dei file delle giornate, usate dall'app e dalle prove: un alimento in un pasto, un'alternativa e la stima
+   di un pasto libero si confrontano interi; per una giornata che manca nella base si usa la giornata vuota, uguale su ogni telefono */
+function regoleUnione(path) {
+  if (!/^giornate\//.test(path)) return null;
+  return {
+    atomic: (x) => (x.length === 6 && x[2] === 'pasti' && (x[4] === 'alimenti' || x[4] === 'alternative')) || (x.length === 5 && x[2] === 'pasti' && x[4] === 'stima'),
+    baseFor: (x) => (x.length === 2 && x[0] === 'giornate' && /^\d{4}-\d{2}-\d{2}$/.test(x[1]) ? giornoVuoto() : undefined),
+  };
+}
 function haContenuto(day) {
   if (!isObj(day) || !isObj(day.pasti)) return false;
   return Object.values(day.pasti).some((m) => isObj(m) && (m.libero || m.mangiato || vociDi(m).length > 0));
@@ -387,7 +409,11 @@ function analizza(testo, ctx) {
   /* un alimento nuovo potrebbe essere già in anagrafica */
   const perCodice = (c) => Object.keys(anag).find((id) => isObj(anag[id]) && anag[id].codice_a_barre && String(anag[id].codice_a_barre) === c);
   /* il nome di adesso o uno dei nomi precedenti: un piano scritto prima di rinominare l'alimento lo ritrova */
-  const perNome = (s) => { const k = chiaveNome(s); return Object.keys(anag).find((id) => isObj(anag[id]) && nomiDi(anag[id]).some((x) => chiaveNome(x) === k)); };
+  /* prima i nomi di adesso: un nome precedente non vince mai sul nome attuale di un altro alimento */
+  const perNome = (s) => {
+    const k = chiaveNome(s); const ids = Object.keys(anag).filter((id) => isObj(anag[id]));
+    return ids.find((id) => typeof anag[id].nome === 'string' && chiaveNome(anag[id].nome) === k) || ids.find((id) => nomiDi(anag[id]).some((x) => chiaveNome(x) === k));
+  };
   for (const n of A.nuovi) {
     let id;
     if (n.codice && (id = perCodice(n.codice))) n.esito = { tipo: 'codice', id };
@@ -1171,13 +1197,14 @@ function consigli(day, ctx) {
   return { mosse, prima, dopo: valuta(r.tot, iv, vic), bloccati, tuttiBloccati: pasti.length > 0 && bloccati === pasti.length, shake };
 }
 
+/* quello che usano l'app e le prove */
 const Piano = {
-  FORMATO, VERSIONE, MACRO, NOMI_MACRO, PASTI, ID_PASTI, REPARTI, BANCO, VICINO, OBIETTIVI_INIZIALI,
-  normalizza, chiaveNome, somiglianza, piuSimile, idDaNome, dataValida, spostaData, dateTra, quantita,
-  MARCHE, marcheNote, proponiNome, nomiDi, valori, zero, somma, perGrammi, vociDi, alimentoVoce, valoriUguali, bloccaValori, sbloccaPasto, totaleVoci, totalePasto, totaleGiorno, intervalliDi, vicinoDi, valuta, lontani, descriviStato, migraObiettivi,
-  giornoVuoto, haContenuto, sostituisci, estrai, analizza, stato, costruisci, calcolaPreparazioni,
+  MACRO, NOMI_MACRO, PASTI, ID_PASTI, REPARTI, BANCO, VICINO, OBIETTIVI_INIZIALI,
+  chiaveNome, idDaNome, dateTra, quantita,
+  MARCHE, marcheNote, proponiNome, valori, zero, perGrammi, vociDi, alimentoVoce, valoriUguali, bloccaValori, sbloccaPasto, totaleVoci, totalePasto, totaleGiorno, intervalliDi, vicinoDi, valuta, lontani, descriviStato, migraObiettivi,
+  giornoVuoto, regoleUnione, haContenuto, sostituisci, estrai, analizza, stato, costruisci, calcolaPreparazioni,
   repartoDi, repartiValidi, impostaReparti, repartiInUso, rinominaReparto, eliminaReparto, aggiungiReparto, migraAlimenti, righeSpesa, titoloSpesa, quandoSpesa, vistaRiga,
-  unitaDi, unitaValida, quantitaDi, quantitaParti, siglaUnita, passoDi, inUnita, daUnita, cerca, leggiEtichetta, pulisciSpesa, DURATA_SPUNTA, chiaveRiga, migraSpesa, sezioneDi, vistaSpesa, ordinaSpesa, aggiornaSpesa, aggiungiRiga, togliRighe, rimettiRighe,
+  unitaDi, unitaValida, quantitaDi, quantitaParti, siglaUnita, passoDi, inUnita, daUnita, cerca, leggiEtichetta, pulisciSpesa, migraSpesa, sezioneDi, vistaSpesa, ordinaSpesa, aggiornaSpesa, aggiungiRiga, togliRighe, rimettiRighe,
   eShake, consigli,
 };
 root.Piano = Piano;

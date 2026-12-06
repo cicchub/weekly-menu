@@ -21,15 +21,16 @@ Leggi due file del repository privato dei dati, `weekly-menu-dati`:
     - `unita`, se c'è: `"ml"` per i liquidi, oppure un oggetto per gli alimenti a pezzi (vedi la regola 9);
     - `codice_a_barre`;
     - `foto`.
-- **`obiettivi.json`**: per ogni tipo di giornata (`riposo`, `palestra`, `apnea`), calorie e grammi di proteine, carboidrati,
-  grassi e fibre come **intervallo**, con `min` e `max`. Per esempio `"proteine": {"min": 135, "max": 150}`.
+- **`obiettivi.json`**: per ogni tipo di giornata (per esempio `riposo` e `palestra`: i tipi sono quelli scritti nel file),
+  calorie e grammi di proteine, carboidrati, grassi e fibre come **intervallo**, con `min` e `max`.
+  Per esempio `"proteine": {"min": 100, "max": 120}`.
 
 L'app dà a ogni valore uno stato:
 
 - **In obiettivo**: dentro l'intervallo.
 - **Vicino**: fuori di poco, e va bene così. «Di poco» vuol dire fino al 5% per le calorie e fino al 10% per i macro, calcolati
-  sul limite superato (sono i campi `vicino.kcal_percento` e `vicino.macro_percento`). Con le proteine da 135 a 150 g, sono vicine
-  da 121,5 a 135 g e da 150 a 165 g.
+  sul limite superato (sono i campi `vicino.kcal_percento` e `vicino.macro_percento`). Con le proteine da 100 a 120 g, sono vicine
+  da 90 a 100 g e da 120 a 132 g.
 - **Lontano**: oltre.
 
 Valgono sempre gli intervalli scritti in `obiettivi.json`: possono cambiare nel tempo.
@@ -45,7 +46,7 @@ Per un alimento che non c'è, ricava i valori per 100 g dalla foto della tabella
 2. **I due campi fissi**: `"formato": "weekly-menu-piano"` e `"versione": 1`.
 3. **La settimana**: `settimana.dal` e `settimana.al` sono date nel formato `AAAA-MM-GG`, al massimo 7 giorni.
    - In `giorni` c'è un elemento per ogni data, senza ripetizioni.
-4. **Il tipo di giornata**: `tipo` è uno di quelli di `obiettivi.json`: `riposo`, `palestra` o `apnea`.
+4. **Il tipo di giornata**: `tipo` è uno di quelli di `obiettivi.json` (per esempio `riposo` o `palestra`).
    - `serata_impegnata` è `true` o `false`.
 5. **I pasti sono sempre cinque, con queste chiavi**: `colazione`, `spuntino_mattina`, `pranzo`, `spuntino_pomeriggio`, `cena`.
 6. **Gli alimenti di un pasto**: ogni alimento è `{"nome": "...", "grammi": numero}`.
@@ -64,7 +65,7 @@ Per un alimento che non c'è, ricava i valori per 100 g dalla foto della tabella
    - `reparto`;
    - `foto`;
    - `unita`, facoltativa: `"ml"` per i liquidi, oppure, per gli alimenti che si contano a pezzi,
-     `{"singolare": "uovo", "plurale": "uova", "peso_g": 55}` con il peso di un pezzo. Senza `unita` l'alimento è in grammi.
+     `{"singolare": "uovo", "plurale": "uova", "peso_g": 55}` con il peso di un pezzo. Senza `unita` (o con `"g"`) l'alimento è in grammi.
      L'app mostra le quantità in quell'unità («2 uova»), ma **nei pasti le quantità restano sempre in `grammi`**:
      per due uova da 55 g scrivi `"grammi": 110`. Per un alimento in ml, `grammi` vale come millilitri.
    
@@ -80,6 +81,7 @@ Per un alimento che non c'è, ricava i valori per 100 g dalla foto della tabella
     
     Questi due siti permettono all'app di salvare la foto nei dati. Con altri siti la foto si vede solo con la rete, se si vede.
 12. **Le preparazioni** dicono quando cucinare (`data`), cosa (`piatti[].nome`), con quali alimenti (`alimenti`, i nomi) e per quali pasti (`per`).
+    - `titolo` è facoltativo: un nome breve per la sessione, per esempio `"Domenica pomeriggio"`.
     - `per` è un elenco di `{"data", "pasto"}`.
     - Le quantità non servono: l'app le calcola dai pasti, sia il totale da cucinare sia quanto mettere in ogni schiscetta.
 13. **I macro li calcola l'app** dall'anagrafica. Non scrivere i totali dei pasti o dei giorni.
@@ -109,7 +111,7 @@ Per un alimento che non c'è, ricava i valori per 100 g dalla foto della tabella
 ## Esempio completo
 
 Una settimana da lunedì a domenica, con:
-- giornate di palestra, apnea e riposo;
+- giornate di palestra e di riposo;
 - una serata impegnata;
 - una colazione e una cena con alternative;
 - una cena libera;
@@ -176,7 +178,7 @@ I codici a barre dell'esempio sono finti: iniziano con 2, la serie dei codici a 
     },
     {
       "data": "2026-11-17",
-      "tipo": "apnea",
+      "tipo": "palestra",
       "serata_impegnata": true,
       "pasti": {
         "colazione": {

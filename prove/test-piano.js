@@ -29,11 +29,15 @@ prova('si legge senza errori né avvisi', () => {
   assert.deepStrictEqual(A.errori, []); assert.deepStrictEqual(A.avvisi, []); assert.strictEqual(A.domande.length, 0);
   assert.strictEqual(A.giorni.length, 7); assert.strictEqual(A.nuovi.length, esempio().alimenti_nuovi.length);
 });
+/* obiettivi di prova per l'esempio di FORMATO.md (quelli di partenza dell'app sono generici e più bassi) */
+const OB_ESEMPIO = { tipi: {
+  riposo: { kcal: { min: 2300, max: 2600 }, proteine: { min: 120, max: 160 }, carboidrati: { min: 260, max: 300 }, grassi: { min: 60, max: 80 }, fibre: { min: 25, max: 40 } },
+  palestra: { kcal: { min: 2500, max: 2800 }, proteine: { min: 120, max: 160 }, carboidrati: { min: 320, max: 360 }, grassi: { min: 60, max: 80 }, fibre: { min: 25, max: 40 } } } };
 prova('ogni valore di ogni giornata dell’esempio è in obiettivo', () => {
   const A = P.analizza(esempioTesto, { alimenti: {} });
   const C = P.costruisci(A, {}, { alimenti: {} });
   for (const [d, day] of Object.entries(C.giorni)) {
-    const val = P.valuta(P.totaleGiorno(day, C.alimentiNuovi), P.intervalliDi(day, P.OBIETTIVI_INIZIALI), P.VICINO);
+    const val = P.valuta(P.totaleGiorno(day, C.alimentiNuovi), P.intervalliDi(day, OB_ESEMPIO), P.VICINO);
     assert.deepStrictEqual(val.filter((x) => x.stato !== 'dentro').map(P.descriviStato), [], d);
   }
 });
@@ -236,9 +240,13 @@ prova('percentuali di «vicino» lette da obiettivi.json', () => {
   assert.deepStrictEqual(V, { kcal_percento: 3, macro_percento: 10 });
   assert.strictEqual(P.valuta({ kcal: 2320, proteine: 140, carboidrati: 290, grassi: 70, fibre: 30 }, IV, V)[0].stato, 'lontano');
 });
+const R2 = (min, max) => ({ min, max });
 prova('intervalli per tipo di giornata, con riposo se il tipo non esiste', () => {
-  assert.deepStrictEqual(P.intervalliDi({ tipo: 'apnea' }, P.OBIETTIVI_INIZIALI).carboidrati, { min: 330, max: 360 });
-  assert.deepStrictEqual(P.intervalliDi({ tipo: 'boh' }, P.OBIETTIVI_INIZIALI).kcal, { min: 2400, max: 2600 });
+  assert.deepStrictEqual(P.intervalliDi({ tipo: 'palestra' }, P.OBIETTIVI_INIZIALI).carboidrati, { min: 270, max: 300 });
+  assert.deepStrictEqual(P.intervalliDi({ tipo: 'boh' }, P.OBIETTIVI_INIZIALI).kcal, { min: 2000, max: 2200 });
+  /* un tipo che c'è solo nei dati di chi usa l'app (non tra quelli di partenza) vale lo stesso */
+  const mio = { tipi: { corsa: { nome: 'Corsa', kcal: R2(2500, 2700) } } };
+  assert.deepStrictEqual(P.intervalliDi({ tipo: 'corsa' }, mio).kcal, { min: 2500, max: 2700 });
 });
 prova('obiettivi di prima: quelli inventati si sostituiscono, quelli cambiati diventano intervalli', () => {
   const v2 = { schema: 2, tipi: {
@@ -404,7 +412,7 @@ prova('rinominare ed eliminare un reparto: alimenti e righe seguono, «Altro» n
   const r = P.rinominaReparto(fa, sp, 'Frutta e verdura', 'Ortofrutta');
   assert.deepStrictEqual(r.alimenti.reparti, ['Ortofrutta', 'Pesce', 'Altro']); assert.strictEqual(r.alimenti.alimenti.mela.reparto, 'Ortofrutta');
   assert.deepStrictEqual(r.spesa.posti.Ortofrutta, ['c:mela']);
-  assert.throws(() => P.rinominaReparto(fa, sp, 'Altro', 'Varie')); assert.throws(() => P.rinominaReparto(fa, sp, 'Pesce', 'ortofrutta '.toUpperCase().replace('ORTOFRUTTA', 'frutta e verdura')));
+  assert.throws(() => P.rinominaReparto(fa, sp, 'Altro', 'Varie')); assert.throws(() => P.rinominaReparto(fa, sp, 'Pesce', 'frutta e verdura '));
   const e = P.eliminaReparto(r.alimenti, r.spesa, 'Pesce');
   assert.deepStrictEqual(e.alimenti.reparti, ['Ortofrutta', 'Altro']); assert.strictEqual(e.alimenti.alimenti.orata.reparto, 'Altro'); assert.strictEqual(e.spostati, 1);
   assert.deepStrictEqual(e.spesa.posti.Altro, ['r:m2', 'c:orata', 'r:m1']); assert.strictEqual(e.spesa.righe.m1.sezione, 'Altro');
@@ -514,7 +522,7 @@ prova('la riga come si legge: «Serve…» con la confezione, «Per…» senza; 
   assert.deepStrictEqual(P.vistaRiga(riga('p'), ANS), { titolo: '3 × Petto di pollo Naturama, 260 g', sotto: 'Serve 640 g: lun pranzo, lun cena e altri 2' });
   assert.deepStrictEqual(P.vistaRiga(riga('uc'), ANS), { titolo: '2 × Uova, 6 uova', sotto: 'Servono 8 uova: lun pranzo' });
   assert.deepStrictEqual(P.vistaRiga(riga('a'), ANS), { titolo: 'Avocado, 140 g', sotto: 'Per mar pranzo' });
-  const an2 = P.clona ? P.clona(ANS) : JSON.parse(JSON.stringify(ANS)); an2.p.confezione_g = 400;
+  const an2 = clona(ANS); an2.p.confezione_g = 400;
   assert.strictEqual(P.vistaRiga(riga('p'), an2).titolo, '2 × Petto di pollo Naturama, 400 g');
   /* alimento tolto dall'anagrafica, riga scritta a mano, riga salvata prima dei grammi: il loro testo */
   assert.deepStrictEqual(P.vistaRiga(riga('p'), {}), { titolo: riga('p').testo, sotto: '' });
@@ -577,9 +585,22 @@ prova('la marca va in fondo tra parentesi, ovunque sia nel nome; i nomi giusti r
 prova('importazione: nomi con e senza parentesi uguali, e i nomi precedenti ritrovano l’alimento', () => {
   const an = { y: { nome: 'Yogurt greco 0% (Esselunga)', nomi_precedenti: ['Esselunga greco zero'], per_100g: { kcal: 57 }, porzione_g: 170 } };
   const A = P.analizza(piano([giorno({ colazione: { alimenti: [{ nome: 'Yogurt greco 0% Esselunga', grammi: 170 }] }, pranzo: { alimenti: [{ nome: 'Esselunga greco zero', grammi: 100 }] } })]), { alimenti: an });
-  const esiti = Object.values(A.riferimenti || {}).concat(A.refs || []);
-  const ok = JSON.stringify(A).match(/"tipo":"nome","id":"y"/g) || [];
-  assert.ok(ok.length >= 2, JSON.stringify(A.errori || A.domande));
+  assert.deepStrictEqual(A.riferimenti.map((r) => r.esito), [{ tipo: 'nome', id: 'y' }, { tipo: 'nome', id: 'y' }]);
+  assert.strictEqual(A.domande.length, 0);
+});
+prova('importazione: il nome attuale di un alimento vince sul nome precedente di un altro', () => {
+  const an = { a: { nome: 'Riso', nomi_precedenti: ['Riso basmati'], per_100g: { kcal: 350 }, porzione_g: 80 }, b: { nome: 'Riso basmati', per_100g: { kcal: 350 }, porzione_g: 80 } };
+  const A = P.analizza(piano([giorno({ pranzo: { alimenti: [{ nome: 'Riso basmati', grammi: 80 }] } })]), { alimenti: an });
+  assert.deepStrictEqual(A.riferimenti.map((r) => r.esito), [{ tipo: 'nome', id: 'b' }]);
+});
+prova('le marche dell’elenco vincono su quelle imparate dalle parentesi', () => {
+  const marche = P.marcheNote({ x: { nome: 'Pane (integrale)' }, y: { nome: 'Uova (6)' } });
+  assert.strictEqual(P.proponiNome('Pasta integrale Barilla', marche), 'Pasta integrale (Barilla)');
+  /* una marca imparata vale ancora quando non ce n'è una dell'elenco */
+  assert.strictEqual(P.proponiNome('Riso basmati scotti', P.marcheNote({ x: { nome: 'Riso (Scotti)' } })), 'Riso basmati (Scotti)');
+  /* una marca già nota non si impara due volte */
+  assert.strictEqual(P.marcheNote({ x: { nome: 'Yogurt (esselunga)' } }).length, P.MARCHE.length);
+  for (const n of ['Smarties', 'Coppa di parma', 'Banana']) assert.strictEqual(P.proponiNome(n), n);
 });
 
 console.log('Spesa: righe spuntate');
@@ -599,6 +620,79 @@ prova('le righe spuntate scendono in fondo e si cancellano 48 ore dopo la spunta
   /* e rigenerando non torna, finché non arriva un piano nuovo */
   const s3 = P.aggiornaSpesa(r.spesa, righeDi(['mela', 'banana', 'riso'], an), '2026-11-23');
   assert.deepStrictEqual(vista(s3, an)[0], 'Frutta e verdura: Banana');
+});
+
+console.log('Importazione: casi particolari');
+const RISO = { r: { nome: 'Riso basmati', per_100g: { kcal: 350 }, porzione_g: 80 } };
+prova('virgolette tipografiche e nomi dei pasti scritti in altro modo', () => {
+  assert.deepStrictEqual(P.estrai('{“formato”: “weekly-menu-piano”}').dati, { formato: 'weekly-menu-piano' });
+  const A = P.analizza(piano([giorno({ spuntino_mattino: { alimenti: [{ nome: 'Riso basmati', grammi: 80 }] }, 'Spuntino del pomeriggio': { alimenti: [{ nome: 'Riso basmati', grammi: 80 }] } })]), { alimenti: RISO });
+  assert.deepStrictEqual(A.errori, []); assert.deepStrictEqual(Object.keys(A.giorni[0].pasti).sort(), ['spuntino_mattina', 'spuntino_pomeriggio']);
+});
+prova('tipo di giornata con la maiuscola accettato; settimana al contrario e alternativa vuota: errori chiari', () => {
+  let A = P.analizza(piano([giorno({ pranzo: { alimenti: [{ nome: 'Riso basmati', grammi: 80 }] } }, { tipo: 'Palestra' })]), { alimenti: RISO });
+  assert.deepStrictEqual(A.errori, []); assert.strictEqual(A.giorni[0].tipo, 'palestra');
+  A = P.analizza(piano([giorno({ pranzo: { alimenti: [{ nome: 'Riso basmati', grammi: 80 }] } })], { settimana: { dal: '2026-11-20', al: '2026-11-16' } }), { alimenti: RISO });
+  assert.ok(A.errori.some((e) => /viene prima/.test(e)));
+  A = P.analizza(piano([giorno({ pranzo: { alimenti: [{ nome: 'Riso basmati', grammi: 80 }], alternative: [[]] } })]), { alimenti: RISO });
+  assert.ok(A.errori.some((e) => /alternativa 1: è vuota/.test(e)));
+});
+
+console.log('Unità di misura: quantità');
+const UOVA = { nome: 'Uova', unita: { singolare: 'uovo', plurale: 'uova', peso_g: 55 }, per_100g: { kcal: 143 }, porzione_g: 110, confezione_g: 330 };
+prova('pezzi interi o mezzi si leggono in pezzi, il resto in grammi con «circa»', () => {
+  assert.deepStrictEqual(P.quantitaParti(UOVA, 113), { corta: '2 uova', nota: '' });
+  assert.deepStrictEqual(P.quantitaParti(UOVA, 130), { corta: '130 g', nota: 'circa 2 uova' });
+  assert.deepStrictEqual(P.quantitaParti(UOVA, 20), { corta: '20 g', nota: 'meno di 1 uovo' });
+  assert.deepStrictEqual(P.quantitaParti({ unita: 'ml' }, 250), { corta: '250 ml', nota: '' });
+});
+prova('millilitri e litri; confezioni nella spesa', () => {
+  assert.strictEqual(P.quantitaDi({ unita: 'ml' }, 1500), '1,5 l');
+  assert.strictEqual(P.quantitaDi({ unita: 'ml' }, 12000), '12 l');
+  assert.strictEqual(P.titoloSpesa({ nome: 'Riso', confezione_g: 500 }, 'r', 1000), '2 × Riso, 500 g');
+  assert.strictEqual(P.titoloSpesa({ nome: 'Latte', unita: 'ml' }, 'l', 1500), 'Latte, 1,5 l');
+  assert.strictEqual(P.titoloSpesa(UOVA, 'u', 400), '2 × Uova, 6 uova');
+});
+prova('pezzi ↔ grammi: il numero mostrato è arrotondato, per questo l’app non salva se non lo cambi', () => {
+  assert.strictEqual(P.inUnita(UOVA, 110), 2);
+  assert.strictEqual(P.daUnita(UOVA, 2), 110);
+  assert.strictEqual(P.inUnita(UOVA, 100), 1.82);
+  assert.notStrictEqual(Math.round(P.daUnita(UOVA, P.inUnita(UOVA, 100)) * 10) / 10, 100);
+  assert.strictEqual(P.passoDi(UOVA), 55);
+  assert.strictEqual(P.passoDi({ porzione_g: 80 }), 80);
+});
+prova('unità scritte male: si torna ai grammi', () => {
+  assert.strictEqual(P.unitaDi({ unita: 'litri' }).tipo, 'g');
+  assert.strictEqual(P.unitaDi({ unita: { singolare: 'uovo' } }).tipo, 'g');
+  assert.strictEqual(P.unitaValida({ singolare: 'uovo', plurale: 'uova', peso_g: 6000 }).ok, false);
+});
+
+console.log('Modifiche non retroattive: casi particolari');
+prova('valori bloccati: il totale resta anche se l’alimento sparisce dall’anagrafica', () => {
+  const an = { r: { nome: 'Riso', per_100g: { kcal: 350, proteine: 7, carboidrati: 78, grassi: 1, fibre: 1 } } };
+  const d = P.giornoVuoto(); d.pasti.pranzo.alimenti = { a: { cibo: 'r', g: 100 } }; d.pasti.pranzo.mangiato = true;
+  P.bloccaValori({ '2026-11-28': d }, 'r', an.r.per_100g, '2026-11-28');
+  assert.strictEqual(P.totalePasto(d.pasti.pranzo, {}).kcal, 350);
+});
+prova('un piano nuovo sulla stessa giornata tiene i pasti mangiati con i loro valori', () => {
+  const an = { r: { nome: 'Riso', per_100g: { kcal: 350 } }, p: { nome: 'Pollo', per_100g: { kcal: 110 } } };
+  const vecchio = P.giornoVuoto(); vecchio.pasti.pranzo.alimenti = { a: { cibo: 'r', g: 100 } }; vecchio.pasti.pranzo.mangiato = true;
+  P.bloccaValori({ '2026-11-28': vecchio }, 'r', an.r.per_100g, '2026-11-28');
+  const nuovoG = P.giornoVuoto(); nuovoG.pasti.pranzo.alimenti = { b: { cibo: 'p', g: 200 } }; nuovoG.pasti.cena.alimenti = { c: { cibo: 'p', g: 150 } };
+  const d = P.sostituisci(vecchio, nuovoG);
+  assert.strictEqual(d.pasti.pranzo.alimenti.a.per_100g.kcal, 350);
+  assert.strictEqual(d.pasti.cena.alimenti.c.g, 150);
+});
+
+console.log('Spesa: casi particolari');
+prova('una spunta con un’ora scritta male prende l’ora di adesso', () => {
+  const s = { schema: 4, posti: {}, righe: { m1: { testo: 'Pane', fatta: true, fatta_il: 'boh', dal_piano: false, sezione: 'Altro' } } };
+  const r = P.pulisciSpesa(s, Date.parse('2026-11-28T10:00:00Z'));
+  assert.strictEqual(r.cambiato, true); assert.strictEqual(r.spesa.righe.m1.fatta_il, '2026-11-28T10:00:00.000Z');
+});
+prova('una riga tua in un reparto che non c’è più si vede in «Altro»', () => {
+  const s = { schema: 4, posti: {}, righe: { m1: { testo: 'Detersivo', fatta: false, dal_piano: false, sezione: 'Casalinghi spariti' } } };
+  assert.strictEqual(P.sezioneDi(s.righe.m1, {}), 'Altro');
 });
 
 console.log('\n' + ok + ' prove riuscite, ' + ko + ' fallite');

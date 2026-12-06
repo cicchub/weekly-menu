@@ -125,7 +125,7 @@ const LEGGIMI = '# Dati di Weekly Menu\n\n'
   + '  «Altro» c’è sempre. Per ogni alimento: `nome`, valori `per_100g` (kcal, proteine, carboidrati, grassi, fibre, in grammi),\n'
   + '  `porzione_g`, `confezione_g`, `reparto` (uno di `reparti`), `unita` (facoltativa: "ml", oppure un oggetto con `singolare`,\n'
   + '  `plurale` e `peso_g` per gli alimenti a pezzi), `codice_a_barre`, `fonte` e il link `foto`. Nel piano usa i nomi esattamente come qui.\n'
-  + '- `obiettivi.json`: per tipo di giornata (`riposo`, `palestra`, `apnea`) calorie e macro come intervalli `min`–`max`.\n'
+  + '- `obiettivi.json`: per tipo di giornata (per esempio `riposo` e `palestra`) calorie e macro come intervalli `min`–`max`.\n'
   + '  Dentro l’intervallo un valore è in obiettivo; fuori di poco (`vicino`: 5% per le calorie, 10% per i macro) va bene così.\n'
   + '- `giornate/AAAA-MM.json`: le giornate del mese, con tipo, serata impegnata, pasti, alternative e pasti già mangiati.\n'
   + '  Una voce di pasto con `per_100g` tiene i valori di quando è stata mangiata: la scheda dell’alimento è cambiata dopo, e i totali di allora non cambiano.\n'
@@ -149,10 +149,11 @@ function crea(o) {
   const setJ = (k, v) => set(k, JSON.stringify(v));
   const offline = () => !!(root.navigator && root.navigator.onLine === false);
 
-  const cfg = () => Object.assign({ repo: 'cicchub/weekly-menu-dati', dispositivo: 'Telefono', scadenza: '' }, getJ('cfg', {}));
+  /* il repository dei dati si sceglie in Impostazioni: nel codice pubblico nessun nome predefinito */
+  const cfg = () => Object.assign({ repo: '', dispositivo: 'Telefono', scadenza: '' }, getJ('cfg', {}));
   const token = () => get('token') || '';
   const repo = () => cfg().repo;
-  const nuovoS = () => ({ collegato: false, head: null, tree: null, files: {}, conflitti: {}, forza: [], note: [], ultimo: null, scelta: null, nuovi: [], leggimi: null });
+  const nuovoS = () => ({ collegato: false, head: null, tree: null, files: {}, conflitti: {}, forza: [], note: [], ultimo: null, scelta: null, nuovi: [], rotti: [], leggimi: null });
   let S = Object.assign(nuovoS(), getJ('sync:' + repo(), {}));
   S.nuovi = []; /* li ricontrollo al primo giro: magari l'app nel frattempo è stata aggiornata */
   function salvaS() { try { setJ('sync:' + repo(), S); } catch (e) { /* lo stato si ricostruisce al giro successivo */ } }
@@ -196,6 +197,10 @@ function crea(o) {
     if (errore && !(errore.tipo === 'offline' && !sporco)) {
       return Object.assign(base, { stato: errore.tipo === 'offline' ? 'offline' : 'errore', testo: BREVE[errore.tipo] || 'Errore', motivo: errore.message, tipo: errore.tipo, quando: errore.quando || null });
     }
+    if (S.rotti.length) {
+      return Object.assign(base, { stato: 'errore', testo: 'File da correggere', tipo: 'rotto',
+        motivo: 'Su GitHub ' + S.rotti.join(', ') + (S.rotti.length === 1 ? ' non è un JSON valido' : ' non sono JSON validi') + ': correggilo o cancellalo su GitHub. Gli altri file si salvano' });
+    }
     if (nConf) return Object.assign(base, { stato: 'conflitti', testo: 'Da risolvere (' + nConf + ')', n: nConf });
     if (sporco) return Object.assign(base, { stato: 'da-inviare', testo: 'Da inviare' });
     return Object.assign(base, { stato: 'salvato', testo: 'Salvato' });
@@ -203,18 +208,21 @@ function crea(o) {
   const avvisa = () => { if (o.onStato) o.onStato(stato()); };
 
   /* --- richieste a GitHub --- */
+  /* il limite di tempo vale per tutta la richiesta, risposta compresa: una rete che si blocca a metà non ferma la sincronizzazione */
   async function req(ctx, metodo, percorso, corpo, raw) {
     const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), TIMEOUT);
+    const t = setTimeout(() => ctrl.abort(), o.timeout || TIMEOUT); /* o.timeout: solo per le prove */
+    try { return await richiesta(ctx, metodo, percorso, corpo, raw, ctrl.signal); } finally { clearTimeout(t); }
+  }
+  const caduta = () => (offline() ? new ErroreArchivio('offline', 'Sei senza connessione: invio appena torna la rete') : new ErroreArchivio('rete', 'GitHub non risponde: riprovo tra poco'));
+  async function richiesta(ctx, metodo, percorso, corpo, raw, signal) {
     let res;
     try {
       const headers = { Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', Authorization: 'Bearer ' + ctx.token, 'X-GitHub-Api-Version': '2022-11-28' };
       if (corpo) headers['Content-Type'] = 'application/json';
-      res = await root.fetch(o.api + percorso, { method: metodo, cache: 'no-cache', signal: ctrl.signal, headers, body: corpo ? JSON.stringify(corpo) : undefined });
-    } catch (e) {
-      throw offline() ? new ErroreArchivio('offline', 'Sei senza connessione: invio appena torna la rete') : new ErroreArchivio('rete', 'GitHub non risponde: riprovo tra poco');
-    } finally { clearTimeout(t); }
-    if (res.ok) return raw ? res.text() : res.json();
+      res = await root.fetch(o.api + percorso, { method: metodo, cache: 'no-cache', signal, headers, body: corpo ? JSON.stringify(corpo) : undefined });
+    } catch (e) { throw caduta(); }
+    if (res.ok) { try { return await (raw ? res.text() : res.json()); } catch (e) { throw caduta(); } }
     let msg = '';
     try { const j = await res.json(); msg = String((j && j.message) || ''); } catch (e) { /* risposta senza testo */ }
     const resto = res.headers.get('x-ratelimit-remaining');
@@ -232,9 +240,16 @@ function crea(o) {
     throw new ErroreArchivio('rete', 'GitHub ha risposto con un errore (' + res.status + '): riprovo tra poco');
   }
   const api = (metodo, percorso, corpo, raw) => req({ token: token(), repo: repo() }, metodo, '/repos/' + repo() + percorso, corpo, raw);
-  async function leggiBlob(sha) { return JSON.parse(await api('GET', '/git/blobs/' + sha, null, true)); }
-  async function leggiBlobOpz(sha) {
-    try { return await leggiBlob(sha); } catch (e) { if (e.tipo === 'repo') return undefined; throw e; }
+  /* un file su GitHub che non è JSON valido (per esempio dopo una modifica a mano) non blocca gli altri:
+     resta fuori, finché non lo correggi, e lo stato dice quale */
+  const ROTTO = Symbol('rotto');
+  async function leggiBlob(sha, path, rotti) {
+    const t = await api('GET', '/git/blobs/' + sha, null, true);
+    try { return JSON.parse(t); } catch (e) { if (rotti && !rotti.includes(path)) rotti.push(path); return ROTTO; }
+  }
+  /* la base: se manca o non si legge, l'unione si fa senza */
+  async function leggiBase(sha) {
+    try { const B = await leggiBlob(sha); return B === ROTTO ? undefined : B; } catch (e) { if (e.tipo === 'repo') return undefined; throw e; }
   }
 
   /* --- un giro di sincronizzazione --- */
@@ -266,18 +281,34 @@ function crea(o) {
     const resto = lista.filter((c) => !uguale(c.path.length ? prendi(L, c.path) : L, c.remote));
     if (resto.length) S.conflitti[path] = resto; else delete S.conflitti[path];
   }
+  /* in due tempi: prima leggo da GitHub tutto quello che serve (con le attese della rete), poi applico tutto insieme,
+     senza attese, così nessuna modifica dall'interfaccia può infilarsi a metà. Se nel frattempo si è aperto un pannello
+     o un campo in modifica, non applico niente: riprovo quando si liberano */
   async function scarica(rif) {
     const { remoti, leggimi } = await leggiAlbero(rif);
     S.leggimi = leggimi; /* l'impronta del LEGGIMI su GitHub: se il testo dell'app cambia, lo riscrivo */
     if (!S.collegato) return primoCollegamento(rif, remoti);
-    const cambiati = [];
+    /* file di versioni più nuove e file rovinati: li ricontrollo a ogni giro, così quando tornano a posto riprendono */
+    S.nuovi = [];
+    const arrivi = []; const rotti = [];
     for (const path of new Set([...Object.keys(remoti), ...Object.keys(S.files)])) {
       const rSha = remoti[path] || null; const bSha = S.files[path] || null;
       if (rSha === bSha) continue;
-      const R = rSha ? await leggiBlob(rSha) : undefined;
+      const R = rSha ? await leggiBlob(rSha, path, rotti) : undefined;
+      if (R === ROTTO) continue;
       if (R && R.schema > SCHEMA) { if (!S.nuovi.includes(path)) S.nuovi.push(path); continue; }
-      const B = bSha && bSha !== 'corrotto' ? await leggiBlobOpz(bSha) : undefined;
-      /* da qui è tutto sincrono: nessuna modifica dall'interfaccia può infilarsi a metà */
+      const arrivo = { path, rSha, R, B: undefined };
+      if (!S.forza.includes(path) && bSha && bSha !== 'corrotto') {
+        /* se il file del telefono è ancora quello dell'ultima sincronizzazione, la base è lui: non serve scaricarla */
+        const testo = leggiTesto(path);
+        let B; if (testo != null && (await impronta(testo)) === bSha) { try { B = JSON.parse(testo); } catch (e) { B = undefined; } }
+        arrivo.B = B !== undefined ? B : await leggiBase(bSha);
+      }
+      arrivi.push(arrivo);
+    }
+    if (occupato()) { inAttesa = true; return 'attesa'; }
+    const cambiati = [];
+    for (const { path, rSha, R, B } of arrivi) {
       if (S.forza.includes(path)) { if (rSha) S.files[path] = rSha; else delete S.files[path]; continue; }
       const L = leggi(path);
       if (L === undefined) {
@@ -291,6 +322,7 @@ function crea(o) {
       registraConflitti(path, conf, R);
       cambiati.push(path);
     }
+    S.rotti = rotti;
     S.head = rif.head; S.tree = rif.tree; salvaS();
     if (cambiati.length && o.onCambio) o.onCambio(cambiati);
   }
@@ -303,21 +335,31 @@ function crea(o) {
     }
     if (!(o.haDatiUtente && o.haDatiUtente())) {
       /* telefono nuovo: scarico tutto */
-      const R = {};
-      for (const [path, sha] of Object.entries(remoti)) R[path] = await leggiBlob(sha);
+      const { R, rotti, files } = await scaricaTutti(remoti);
+      if (occupato()) { inAttesa = true; return 'attesa'; }
       for (const path of elenco()) if (!remoti[path]) cancellaLocale(path);
       for (const [path, v] of Object.entries(R)) scriviTesto(path, canonico(v));
-      Object.assign(S, { collegato: true, files: Object.assign({}, remoti), head: rif.head, tree: rif.tree });
+      Object.assign(S, { collegato: true, files, rotti, head: rif.head, tree: rif.tree });
       salvaS();
       if (o.onCambio) o.onCambio(Object.keys(R));
       return;
     }
     S.scelta = { remoti: n, quando: new Date().toISOString() }; salvaS();
   }
+  /* tutti i file di GitHub; quelli che non si leggono restano fuori, senza base, così si ricontrollano al prossimo giro */
+  async function scaricaTutti(remoti) {
+    const R = {}; const rotti = []; const files = Object.assign({}, remoti);
+    for (const [path, sha] of Object.entries(remoti)) {
+      const v = await leggiBlob(sha, path, rotti);
+      if (v === ROTTO) delete files[path]; else R[path] = v;
+    }
+    return { R, rotti, files };
+  }
+  const fuori = (path) => S.conflitti[path] || S.nuovi.includes(path) || S.rotti.includes(path);
   async function invia(rif) {
     const nuove = {};
     for (const path of elenco()) {
-      if (S.conflitti[path] || S.nuovi.includes(path)) continue;
+      if (fuori(path)) continue;
       const testo = leggiTesto(path); if (testo == null) continue;
       const sha = await impronta(testo);
       if (sha !== S.files[path]) nuove[path] = { testo, sha };
@@ -349,7 +391,7 @@ function crea(o) {
   }
   async function daInviare() {
     for (const path of elenco()) {
-      if (S.conflitti[path] || S.nuovi.includes(path)) continue;
+      if (fuori(path)) continue;
       const testo = leggiTesto(path);
       if (testo != null && (await impronta(testo)) !== S.files[path]) return true;
     }
@@ -366,9 +408,8 @@ function crea(o) {
       if (S.scelta) return;
       const daRiscaricare = Object.values(S.files).includes('corrotto');
       if (rif.head !== S.head || !S.collegato || daRiscaricare) {
-        if (occupato) { inAttesa = true; return; } /* un pannello è aperto: scarico quando lo chiudi */
-        await scarica(rif);
-        if (S.scelta) return;
+        if (occupato()) { inAttesa = true; return; } /* un pannello è aperto: scarico quando lo chiudi */
+        if ((await scarica(rif)) === 'attesa' || S.scelta) return;
       }
       if ((await invia(rif)) === 'fatto') return;
     }
@@ -376,7 +417,11 @@ function crea(o) {
   }
 
   /* --- quando sincronizzare --- */
-  let timer = null, prima = 0, ancora = false, occupato = false, inAttesa = false, ritardo = 0, timerRitento = null;
+  let timer = null, prima = 0, ancora = false, inAttesa = false, ritardo = 0, timerRitento = null;
+  /* chi tiene ferma la sincronizzazione: un pannello di modifica, un campo in scrittura, un trascinamento.
+     Ognuno si toglie da solo, così uno non libera la sincronizzazione mentre un altro la sta ancora tenendo */
+  const occupanti = new Set();
+  const occupato = () => occupanti.size > 0;
   function modificato(nota) {
     if (nota && !S.note.includes(nota)) { S.note.push(nota); if (S.note.length > 10) S.note = S.note.slice(-10); salvaS(); }
     sporco = true;
@@ -407,7 +452,7 @@ function crea(o) {
     inCorso = true; avvisa();
     try {
       await conBlocco(giro);
-      errore = null; ritardo = 0;
+      errore = null; ritardo = 0; clearTimeout(timerRitento); timerRitento = null;
     } catch (e) {
       errore = e instanceof ErroreArchivio ? e : new ErroreArchivio('rete', 'Errore imprevisto durante il salvataggio: riprovo tra poco');
       pianifica(errore);
@@ -445,22 +490,22 @@ function crea(o) {
   }
   async function scegli(cosa) {
     if (!S.scelta) return;
-    salvaCopiaAuto();
+    /* prima di sostituire i dati del telefono serve la copia di sicurezza: se non si salva, mi fermo e lo dico */
+    if (!salvaCopiaAuto() && cosa !== 'telefono') throw new ErroreArchivio('memoria', 'Non riesco a fare la copia di sicurezza dei dati del telefono: la memoria è piena. Prima scarica una copia dei dati qui sotto, poi riprova');
     const rif = await leggiRif();
     const { remoti } = await leggiAlbero(rif);
     const cambiati = [];
     if (cosa === 'github') {
-      const R = {};
-      for (const [path, sha] of Object.entries(remoti)) R[path] = await leggiBlob(sha);
+      const { R, rotti, files } = await scaricaTutti(remoti);
       for (const path of elenco()) if (!remoti[path]) { cancellaLocale(path); cambiati.push(path); }
       for (const [path, v] of Object.entries(R)) { scriviTesto(path, canonico(v)); cambiati.push(path); }
-      S.files = Object.assign({}, remoti);
+      S.files = files; S.rotti = rotti;
     } else if (cosa === 'telefono') {
-      S.files = Object.assign({}, remoti); S.forza = elenco();
+      S.files = Object.assign({}, remoti); S.forza = elenco(); S.rotti = [];
     } else {
-      const R = {};
-      for (const [path, sha] of Object.entries(remoti)) R[path] = await leggiBlob(sha);
+      const { R, rotti, files } = await scaricaTutti(remoti);
       for (const path of new Set([...Object.keys(R), ...elenco()])) {
+        if (rotti.includes(path)) continue;
         const L = leggi(path);
         if (L === undefined) { scriviTesto(path, canonico(R[path])); cambiati.push(path); continue; }
         if (R[path] === undefined) continue;
@@ -469,7 +514,7 @@ function crea(o) {
         registraConflitti(path, conf, R[path]);
         cambiati.push(path);
       }
-      S.files = Object.assign({}, remoti);
+      S.files = files; S.rotti = rotti;
     }
     Object.assign(S, { collegato: true, scelta: null, head: rif.head, tree: rif.tree, note: ['primo collegamento'] });
     salvaS(); sporco = true;
@@ -506,7 +551,8 @@ function crea(o) {
     for (const path of elenco()) { const v = leggi(path); if (v !== undefined) file[path] = v; }
     return { app: 'weekly-menu', tipo: 'copia-dati', schema: SCHEMA, creata: new Date().toISOString(), dispositivo: cfg().dispositivo, file };
   }
-  function salvaCopiaAuto() { try { setJ('copia-auto', creaCopia()); } catch (e) { /* memoria piena: si va avanti */ } }
+  /* restituisce false se la copia non si è salvata (memoria piena): chi sta per cancellare dati deve fermarsi */
+  function salvaCopiaAuto() { try { setJ('copia-auto', creaCopia()); return true; } catch (e) { return false; } }
   function controllaCopia(c) {
     if (!isObj(c) || c.app !== 'weekly-menu' || c.tipo !== 'copia-dati' || !isObj(c.file)) throw new ErroreArchivio('copia', 'Questo file non è una copia dei dati di Weekly Menu');
     if (c.schema > SCHEMA) throw new ErroreArchivio('copia', 'La copia viene da una versione più nuova dell’app: aggiorna prima l’app');
@@ -532,14 +578,15 @@ function crea(o) {
     leggi, scrivi, elenco,
     config: () => { const c = cfg(); return { repo: c.repo, dispositivo: c.dispositivo, scadenza: c.scadenza, collegato: !!token() }; },
     impostaConfig, haToken: () => !!token(), verifica, collega, scollega,
-    modificato, adesso, occupato: (b) => { occupato = !!b; if (!b && inAttesa) { inAttesa = false; adesso(); } },
-    stato, conflitti, risolvi, scelta: () => S.scelta, scegli,
+    adesso,
+    occupato: (b, chi) => { if (b) occupanti.add(chi || 'pannello'); else occupanti.delete(chi || 'pannello'); if (!occupato() && inAttesa) { inAttesa = false; adesso(); } },
+    stato, conflitti, risolvi, scegli,
     creaCopia, copiaAuto: () => getJ('copia-auto', null), copiaDiSicurezza: salvaCopiaAuto, controllaCopia, ripristina,
-    ferma: () => { clearTimeout(timer); clearTimeout(timerRitento); },
+    ferma: () => { clearTimeout(timer); clearTimeout(timerRitento); }, /* per le prove */
   };
 }
 
-const Archivio = { SCHEMA, TIPI, isDato, canonico, uguale, impronta, unisci, prendi, metti, crea, ErroreArchivio };
+const Archivio = { SCHEMA, canonico, uguale, impronta, unisci, crea };
 root.Archivio = Archivio;
 if (typeof module !== 'undefined' && module.exports) module.exports = Archivio;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

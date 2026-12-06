@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const radice = path.join(__dirname, '..');
-const EMOJI = /\p{Extended_Pictographic}|️/u;
+const EMOJI = /\p{Extended_Pictographic}|\uFE0F/u; /* \uFE0F: il selettore che trasforma un simbolo in emoji */
 let ko = 0;
 for (const f of ['index.html', 'app.js', 'piano.js', 'archivio.js', 'icone.js', 'manifest.json', 'FORMATO.md']) {
   fs.readFileSync(path.join(radice, f), 'utf8').split('\n').forEach((riga, i) => {
