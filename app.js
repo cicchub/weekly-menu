@@ -1122,43 +1122,70 @@ function openTipo() {
   });
 }
 
-/* spaccato della giornata, pasto per pasto: o = {macro, iv, onPick, onRow} */
-function breakdownNode(parts, tot, o) {
-  const n = parts.length;
-  /* tutte del colore del valore scelto, più chiare via via, per distinguere i pasti */
-  const col = (i, mm) => 'color-mix(in srgb, ' + mm.col + ' ' + (n <= 1 ? 100 : Math.round(100 - i * 65 / (n - 1))) + '%, transparent)';
-  const overview = h('div', { class: 'card bo-list' });
-  for (const m of MACROS) {
-    const T = tot[m.key]; const tg = o.iv[m.key]; const max = Math.max(T, tg.max * 1.1) || 1;
-    const segs = parts.map((p, i) => (p.v[m.key] > 0 ? h('i', { style: 'width:' + (p.v[m.key] / max * 100).toFixed(2) + '%;background:' + col(i, m) }) : null));
-    const val = [fmtM(m, T), h('small', { text: ' / ' + ivTxt(m, tg) })];
-    aggiungi(overview, h('button', { type: 'button', class: 'bo', 'aria-pressed': String(o.macro === m.key), onclick: () => o.onPick(m.key) },
-      h('span', { class: 'bo__k' }, macroTag(m)), h('span', { class: 'bo__v' }, val),
-      h('span', { class: 'stack', 'aria-hidden': 'true' }, segs, h('b', { class: 'stack__band', style: 'left:' + (tg.min / max * 100).toFixed(2) + '%;width:' + ((tg.max - tg.min) / max * 100).toFixed(2) + '%' }))));
-  }
-  const m = MK[o.macro]; const T = tot[m.key];
-  let cum = 0;
-  const list = h('div', { class: 'card' }, parts.map((p, i) => {
-    const v = p.v[m.key]; cum += v; const share = T > 0 ? v / T : 0;
-    const sub = 'progressivo ' + fmtM(m, cum) + ' su ' + ivTxt(m, o.iv[m.key]);
-    return h('button', { type: 'button', class: 'br', onclick: () => o.onRow(p.key) },
-      h('i', { class: 'br__dot', style: 'background:' + col(i, m), 'aria-hidden': 'true' }), p.vis,
-      h('span', { class: 'br__n' }, h('b', { text: p.name }), h('small', { text: sub })),
-      h('span', { class: 'br__v' }, h('b', { text: fmtM(m, v) + m.unit }), h('small', { text: Math.round(share * 100) + '%' })),
-      h('span', { class: 'br__bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + (share * 100).toFixed(2) + '%;background:' + col(i, m) })));
+/* ---------- spaccati: tutti i valori insieme; toccandone uno si vede come si divide fra i pasti (o fra gli alimenti) ----------
+   Ogni valore ha una barra semplice, a tinta unita nel suo colore: la fascia segna l'intervallo dell'obiettivo, con i segni
+   del minimo e del massimo, e il punto dice dove sei. Nello spaccato del pasto non c'è obiettivo: la barra è la parte del
+   pasto sul totale della giornata */
+const pctTesto = (x) => Math.round(x * 100) + '%';
+function barraMacro(m, v, iv, totale) {
+  const scala = (iv ? Math.max(v, iv.max * 1.25) : Math.max(v, totale)) || 1;
+  const pc = (x) => (Math.max(0, Math.min(1, (+x || 0) / scala)) * 100).toFixed(2) + '%';
+  return h('span', { class: 'spb', style: '--mc:' + m.col, 'aria-hidden': 'true' },
+    iv ? h('span', { class: 'spb__zona', style: 'left:' + pc(iv.min) + ';right:calc(100% - ' + pc(iv.max) + ')' }) : null,
+    h('span', { class: 'spb__binario' }, h('span', { class: 'spb__val', style: 'width:' + pc(v) })),
+    h('span', { class: 'spb__punto', style: 'left:' + pc(v) }));
+}
+/* la frase sotto il valore: quanto manca al minimo, nell'intervallo, quanto sei oltre il massimo */
+const fraseMacro = (m, x) => (x.verso === 'sotto' ? 'mancano ' + fmtM(m, x.diff) + m.unit + ' al minimo' : x.verso === 'sopra' ? fmtM(m, x.diff) + m.unit + ' oltre il massimo' : 'nell’intervallo');
+const STATO_BREVE = { dentro: 'In obiettivo', vicino: 'Vicino', lontano: 'Lontano' };
+/* o = { val (valutaDi della giornata) | totaleGiorno (spaccato del pasto), tot, scelto, onPick } */
+function righeMacro(o) {
+  return h('div', { class: 'card sp', role: 'radiogroup', 'aria-label': 'Valore da vedere' }, MACROS.map((m, i) => {
+    const v = o.tot[m.key]; const scelto = o.scelto === m.key;
+    let riga2; let riga3; let barra; let etichetta;
+    if (o.val) {
+      const x = o.val[i];
+      riga2 = [h('span', { class: 'sp__iv', text: 'Obiettivo ' + ivTxt(m, x) }), statoTag(x.stato, STATO_BREVE[x.stato])];
+      riga3 = fraseMacro(m, x);
+      barra = barraMacro(m, v, x);
+      etichetta = m.name + ': ' + fmtM(m, v) + m.unit + ', obiettivo da ' + fmt0(x.min) + ' a ' + fmt0(x.max) + m.unit + ', ' + riga3 + '. ' + STATO[x.stato].testo;
+    } else {
+      const T = o.totaleGiorno[m.key]; const quota = T > 0 ? v / T : 0;
+      riga2 = [h('span', { class: 'sp__iv', text: 'Sul totale della giornata: ' + fmtM(m, T) + m.unit }), h('b', { class: 'sp__pct', text: pctTesto(quota) })];
+      riga3 = null;
+      barra = barraMacro(m, v, null, T);
+      etichetta = m.name + ': ' + fmtM(m, v) + m.unit + ', ' + pctTesto(quota) + ' della giornata (' + fmtM(m, T) + m.unit + ')';
+    }
+    return h('button', { type: 'button', class: 'sp__r', role: 'radio', 'aria-checked': String(scelto), 'data-k': 'sp-' + m.key, style: '--mc:' + m.col, 'aria-label': etichetta, onclick: () => o.onPick(m.key) },
+      h('span', { class: 'sp__testa' }, macroTag(m), h('span', { class: 'sp__v' }, h('b', { text: fmtM(m, v) }), h('small', { text: m.unit.trim() }))),
+      h('span', { class: 'sp__riga' }, riga2),
+      riga3 ? h('span', { class: 'sp__frase', text: riga3 }) : null,
+      barra);
   }));
-  return h('div', null, overview, h('p', { class: 'sub' }, macroTag(m), ', pasto per pasto'), list);
+}
+/* l'elenco per il valore scelto: parti = [{key, vis, name, sotto, v}]; ogni riga con valore, percentuale e una barretta */
+function partiMacro(m, parti, totale, onRow, dk) {
+  return h('div', { class: 'card' }, parti.map((p) => {
+    const v = p.v[m.key]; const quota = totale > 0 ? v / totale : 0;
+    return h('button', { type: 'button', class: 'spp', 'data-k': dk + p.key, style: '--mc:' + m.col, onclick: () => onRow(p.key),
+      'aria-label': p.name + ': ' + fmtM(m, v) + m.unit + ', ' + pctTesto(quota) + '. Apri' },
+      p.vis, h('span', { class: 'spp__n' }, h('b', { text: p.name }), p.sotto ? h('small', { text: p.sotto }) : null),
+      h('span', { class: 'spp__v' }, h('b', { text: fmtM(m, v) + m.unit }), h('small', { text: pctTesto(quota) })),
+      h('span', { class: 'spp__bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + (Math.max(0, Math.min(1, quota)) * 100).toFixed(2) + '%' })));
+  }));
 }
 function openDayBreakdown(mk) {
   if (mk) state.bdMacro = mk;
   const day = getDay(state.date);
   openSheet('Spaccato della giornata', (body) => {
     const draw = () => {
-      const tot = totals(day); const iv = intervalliOf(day);
-      const parts = pastiDi(day).map(({ id, m }) => ({ key: id, vis: h('span', { class: 'th th--ico', 'aria-hidden': 'true' }, icon(icoPasto(id, m))), name: m.nome + (m.libero ? ' (libero)' : ''), v: totPasto(m) }));
-      riempi(body, 
-        h('p', { class: 'hint', text: 'Come si distribuiscono calorie e macro nei pasti, dalla mattina alla sera. Il riquadro segna l’intervallo dell’obiettivo, dal minimo al massimo. Tocca un pasto per aprirlo.' }),
-        breakdownNode(parts, tot, { macro: state.bdMacro, iv, onPick: (x) => { state.bdMacro = x; draw(); }, onRow: (id) => openMealBreakdown(id) }));
+      const tot = totals(day); const iv = intervalliOf(day); const m = MK[state.bdMacro] || MK.kcal;
+      const parti = pastiDi(day).map(({ id, m: pasto }) => ({ key: id, vis: h('span', { class: 'th th--ico', 'aria-hidden': 'true' }, icon(icoPasto(id, pasto))), name: pasto.nome + (pasto.libero ? ' (libero)' : ''), v: totPasto(pasto) }));
+      riempi(body,
+        h('p', { class: 'hint', text: 'Tocca un valore per vedere come si divide fra i pasti. La fascia sulla barra è l’intervallo dell’obiettivo, dal minimo al massimo; il punto è dove sei. Tocca un pasto per aprirlo.' }),
+        righeMacro({ val: valutaDi(tot, iv), tot, scelto: m.key, onPick: (x) => { state.bdMacro = x; draw(); } }),
+        h('p', { class: 'sub' }, macroTag(m), ', pasto per pasto'),
+        partiMacro(m, parti, tot[m.key], (id) => openMealBreakdown(id), 'bd-'));
     };
     draw();
   });
@@ -1173,12 +1200,7 @@ function numeroField(valore, label, onChange) {
   });
   return i;
 }
-/* il pasto: un controllo a segmenti sceglie il valore; per ogni alimento quel valore, e il totale del pasto */
-const SEG_PASTO = { kcal: 'Kcal', grassi: 'Grassi', carboidrati: 'Carb.', fibre: 'Fibre', proteine: 'Prot.' };
-function segMacro(scelto, onPick) {
-  return h('div', { class: 'seg seg--macro', role: 'radiogroup', 'aria-label': 'Valore da vedere' }, MACROS.map((x) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(scelto === x.key), 'aria-label': x.name, 'data-k': 'seg-' + x.key,
-    onclick: () => onPick(x.key) }, h('i', { class: 'seg__dot', style: '--mc:' + x.col, 'aria-hidden': 'true' }), SEG_PASTO[x.key])));
-}
+/* il pasto: tutti i valori del pasto con la loro parte sulla giornata; toccandone uno, come si divide fra gli alimenti */
 function openMealBreakdown(mealId) {
   const k = state.date; const day = getDay(k);
   openSheet('', (body) => {
@@ -1199,16 +1221,10 @@ function openMealBreakdown(mealId) {
             h('button', { type: 'button', class: 'pill pill--plain pill--wide', onclick: () => { m.libero = false; salvaGiorno(k, 'pasto ' + ddmm(k)); draw(); } }, voci(m).length ? 'Torna agli alimenti del pasto' : 'Non è più un pasto libero')));
       } else {
         const items = voci(m); const mk = MK[state.bdMacro] || MK.kcal;
-        kids.push(segMacro(mk.key, (x) => { state.bdMacro = x; draw(); }));
+        kids.push(righeMacro({ totaleGiorno: totals(day), tot, scelto: mk.key, onPick: (x) => { state.bdMacro = x; draw(); } }));
         if (items.length) {
-          kids.push(h('p', { class: 'sub' }, macroTag(mk), ', alimento per alimento'),
-            h('div', { class: 'card' }, items.map(({ id, e }) => {
-              const v = scaleVoce(e)[mk.key];
-              return h('button', { type: 'button', class: 'pr', 'data-k': 'pr-' + id, onclick: () => openEdit(mealId, id) }, thumb(e.cibo),
-                h('span', { class: 'pr__n' }, h('b', { text: nomeDi(e.cibo) }), h('small', { text: P.quantitaDi(cibo(e.cibo), e.g) })),
-                h('span', { class: 'pr__v', style: '--mc:' + mk.col }, fmtM(mk, v) + mk.unit));
-            }),
-            h('div', { class: 'pr pr--tot' }, h('span', { class: 'pr__n' }, h('b', { text: 'Totale del pasto' })), h('span', { class: 'pr__v', style: '--mc:' + mk.col }, fmtM(mk, tot[mk.key]) + mk.unit))));
+          const parti = items.map(({ id, e }) => ({ key: id, vis: thumb(e.cibo), name: nomeDi(e.cibo), sotto: P.quantitaDi(cibo(e.cibo), e.g), v: scaleVoce(e) }));
+          kids.push(h('p', { class: 'sub' }, macroTag(mk), ', alimento per alimento'), partiMacro(mk, parti, tot[mk.key], (id) => openEdit(mealId, id), 'pr-'));
         } else kids.push(h('p', { class: 'hint', text: 'Questo pasto è ancora vuoto.' }));
         kids.push(h('div', { class: 'acts' },
           h('button', { type: 'button', class: 'pill pill--wide', 'data-k': 'pasto-aggiungi', onclick: () => openAdd(mealId) }, icon('plus'), 'Aggiungi alimento'),

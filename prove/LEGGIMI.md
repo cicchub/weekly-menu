@@ -40,7 +40,7 @@ GitHub giù, telefono senza connessione, memoria piena prima di una scelta, file
 
 `test-testi.js` controlla che nel codice non ci siano emoji, che ogni icona usata sia presente in `icone.js` e che i macro
 compaiano sempre nell'ordine delle etichette (calorie, grassi, carboidrati, fibre, proteine) nel codice, nei documenti e
-nelle prove.
+nelle prove. Controlla anche che i file dell'app si leggano senza errori di scrittura (uno così lascia lo schermo bianco).
 
 ## Prova nel browser
 
