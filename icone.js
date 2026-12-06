@@ -1,6 +1,6 @@
 /* Weekly Menu · icone.js
    Icone a linea di Lucide (https://lucide.dev), versione 1.77.0. Solo gli elementi geometrici di ogni icona:
-   l'app li disegna con lo stesso spessore ovunque. Icone usate: apple, arrow-left-right, bed, biceps-flexed, calendar-days, camera, carrot, check, chevron-down, chevron-left, chevron-right, circle-check, circle-help, clipboard-paste, cloud, cloud-upload, coffee, download, dumbbell, equal-approximately, gauge, menu, minus, moon, plus, refresh-cw, scan-text, settings, shopping-cart, trash-2, triangle-alert, utensils, waves, x, zap.
+   l'app li disegna con lo stesso spessore ovunque. Icone usate: apple, arrow-left-right, bed, biceps-flexed, calendar-days, camera, carrot, check, chef-hat, chevron-down, chevron-left, chevron-right, circle-check, circle-help, clipboard-paste, clock, cloud, cloud-upload, coffee, download, dumbbell, equal-approximately, gauge, menu, minus, moon, plus, refresh-cw, scan-text, settings, shopping-cart, trash-2, triangle-alert, users, utensils, waves, x, zap.
 
    Licenza di Lucide, riportata per intero:
 
@@ -58,12 +58,14 @@ root.ICONE = {"apple":[["path",{"d":"M12 6.528V3a1 1 0 0 1 1-1h0"}],["path",{"d"
 "camera":[["path",{"d":"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"}],["circle",{"cx":"12","cy":"13","r":"3"}]],
 "carrot":[["path",{"d":"M15 16a1 1 0 0 0-7-7q-4 4-5.987 12.385a.5.5 0 0 0 .602.602Q11 20 15 16l-3-3"}],["path",{"d":"M15 9q4 4 7 0-3-4-7 0 4-4 0-7-4 3 0 7"}],["path",{"d":"m8 15-2.58-2.58"}]],
 "check":[["path",{"d":"M20 6 9 17l-5-5"}]],
+"chef-hat":[["path",{"d":"M10 11v5"}],["path",{"d":"M14 11v5"}],["path",{"d":"M6 12.65c0-.457-.316-.844-.727-1.041A4 4 0 017.52 4.034a1.53 1.53 0 001.367-.547 4 4 0 016.225 0 1.53 1.53 0 001.367.547 4 4 0 012.248 7.575c-.411.197-.727.584-.727 1.04V19a2 2 0 01-2 2H8a2 2 0 01-2-2z"}],["path",{"d":"M6 16h12"}]],
 "chevron-down":[["path",{"d":"m6 9 6 6 6-6"}]],
 "chevron-left":[["path",{"d":"m15 18-6-6 6-6"}]],
 "chevron-right":[["path",{"d":"m9 18 6-6-6-6"}]],
 "circle-check":[["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"m16 9-5.5 5.5L8 12"}]],
 "circle-help":[["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M9 9.5a3 2.5 0 016 0c0 2-2 2-3 3.5"}],["path",{"d":"M12 17h.01"}]],
 "clipboard-paste":[["path",{"d":"M11 14h10"}],["path",{"d":"M16 4h2a2 2 0 0 1 2 2v1.344"}],["path",{"d":"m17 18 4-4-4-4"}],["path",{"d":"M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113"}],["rect",{"x":"8","y":"2","width":"8","height":"4","rx":"1"}]],
+"clock":[["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M12 6v6l4 2"}]],
 "cloud":[["path",{"d":"M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"}]],
 "cloud-upload":[["path",{"d":"M12 13v8"}],["path",{"d":"M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"}],["path",{"d":"m8 17 4-4 4 4"}]],
 "coffee":[["path",{"d":"M10 2v2"}],["path",{"d":"M14 2v2"}],["path",{"d":"M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"}],["path",{"d":"M6 2v2"}]],
@@ -81,6 +83,7 @@ root.ICONE = {"apple":[["path",{"d":"M12 6.528V3a1 1 0 0 1 1-1h0"}],["path",{"d"
 "shopping-cart":[["path",{"d":"m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18"}],["path",{"d":"M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25"}],["circle",{"cx":"18","cy":"20","r":"2"}],["circle",{"cx":"8","cy":"20","r":"2"}]],
 "trash-2":[["path",{"d":"M10 11v6"}],["path",{"d":"M14 11v6"}],["path",{"d":"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"}],["path",{"d":"M3 6h18"}],["path",{"d":"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"}]],
 "triangle-alert":[["path",{"d":"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"}],["path",{"d":"M12 9v4"}],["path",{"d":"M12 17h.01"}]],
+"users":[["path",{"d":"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"}],["path",{"d":"M16 3.128a4 4 0 0 1 0 7.744"}],["path",{"d":"M22 21v-2a4 4 0 0 0-3-3.87"}],["circle",{"cx":"9","cy":"7","r":"4"}]],
 "utensils":[["path",{"d":"M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"}],["path",{"d":"M7 2v20"}],["path",{"d":"M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"}]],
 "waves":[["path",{"d":"M2 12q2.5 2 5 0t5 0 5 0 5 0"}],["path",{"d":"M2 19q2.5 2 5 0t5 0 5 0 5 0"}],["path",{"d":"M2 5q2.5 2 5 0t5 0 5 0 5 0"}]],
 "x":[["path",{"d":"M18 6 6 18"}],["path",{"d":"m6 6 12 12"}]],

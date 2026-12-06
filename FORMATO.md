@@ -18,7 +18,7 @@ Leggi due file del repository privato dei dati, `weekly-menu-dati`:
     - `porzione_g`, la quantità che si mette di solito in un pasto;
     - `confezione_g`, il peso di una confezione;
     - `reparto`, uno di `reparti`;
-    - `unita`, se c'è: `"ml"` per i liquidi, oppure un oggetto per gli alimenti a pezzi (vedi la regola 9);
+    - `unita`, se c'è: `"ml"` per i liquidi, oppure un oggetto per gli alimenti a pezzi (vedi la regola 10);
     - `codice_a_barre`;
     - `foto`.
 - **`obiettivi.json`**: per ogni tipo di giornata (per esempio `riposo` e `palestra`: i tipi sono quelli scritti nel file),
@@ -56,12 +56,20 @@ Per un alimento che non c'è, ricava i valori per 100 g dalla foto della tabella
    - **Il nome è identico a quello di `alimenti.json`**, oppure a quello di un alimento in `alimenti_nuovi`.
    - Se conosci il codice a barre aggiungi `"codice_a_barre": "..."`, tra virgolette.
    - I grammi si riferiscono all'alimento così com'è descritto in anagrafica: crudo, se i valori sono da crudo.
-7. **Le alternative**: un pasto può avere fino a **2** `alternative`, ognuna con i suoi `alimenti`.
+7. **Le ricette** (facoltative): dentro un pasto, una ricetta è un titolo che raggruppa alcuni alimenti del pasto, con i passaggi
+   per prepararla, come una sezione nelle righe di un ordine. Non è un'anagrafica: esiste solo in quel pasto.
+   - `ricette` è un elenco; ogni ricetta ha `nome` e i suoi `alimenti`, nello stesso formato della regola 6.
+   - Facoltativi: `passaggi`, un elenco di frasi brevi, una per passaggio, nell'ordine in cui si fanno; `tempo_min`, i minuti
+     in tutto; `dosi`, per quante persone o porzioni (per esempio `2`); `note`.
+   - Gli alimenti fuori dalle ricette restano in `alimenti`. Un pasto può avere più ricette, e anche solo ricette.
+   - Gli alimenti di una ricetta contano come gli altri: nei totali, nella lista della spesa e nelle preparazioni.
+   - Anche un'alternativa può avere `ricette`, nello stesso modo.
+8. **Le alternative**: un pasto può avere fino a **2** `alternative`, ognuna con i suoi `alimenti`.
    - Le alternative non entrano nella lista della spesa.
-8. **Il pasto libero** (pizza, cena fuori): `"libero": true`, una `descrizione` breve e la `stima` dei macro del pasto intero.
+9. **Il pasto libero** (pizza, cena fuori): `"libero": true`, una `descrizione` breve e la `stima` dei macro del pasto intero.
    - La stima ha `kcal`, `grassi`, `carboidrati`, `fibre` e `proteine`.
    - Niente `alimenti` e niente `alternative`.
-9. **Gli alimenti nuovi**: ognuno ha `nome`, sempre nella forma «Nome alimento (Marca)»: prima che cos'è, poi la marca tra parentesi
+10. **Gli alimenti nuovi**: ognuno ha `nome`, sempre nella forma «Nome alimento (Marca)»: prima che cos'è, poi la marca tra parentesi
    (per esempio «Burro di arachidi (Whole Earth)»); senza marca solo il nome («Banana»). Poi i valori `per_100g` (`kcal`, `grassi`, `carboidrati`, `fibre`, `proteine`) e `porzione_g`. Poi, se li conosci:
    - `confezione_g`, il peso netto di una confezione, che serve a contare le confezioni da comprare;
    - `codice_a_barre`;
@@ -73,21 +81,21 @@ Per un alimento che non c'è, ricava i valori per 100 g dalla foto della tabella
      per due uova da 55 g scrivi `"grammi": 110`. Per un alimento in ml, `grammi` vale come millilitri.
    
    Un alimento già in anagrafica non va rimesso tra i nuovi.
-10. **Il reparto** è uno dei nomi in `reparti` di `alimenti.json`, scritto esattamente così. Se nessuno va bene, usa «Altro»,
+11. **Il reparto** è uno dei nomi in `reparti` di `alimenti.json`, scritto esattamente così. Se nessuno va bene, usa «Altro»,
     che c'è sempre. Un reparto che non c'è finisce in «Altro». Se `reparti` non c'è ancora, i reparti sono «Frutta e verdura»,
     «Pesce», «Salumi, formaggi, latticini e uova», «Carne» e «Altro».
-11. **La foto** è il link diretto a un'immagine (`https://…`): aprendolo deve comparire l'immagine, non una pagina.
+12. **La foto** è il link diretto a un'immagine (`https://…`): aprendolo deve comparire l'immagine, non una pagina.
     - **Prodotti con codice a barre**: usa l'immagine del prodotto di Open Food Facts, il campo `image_front_small_url` di
       `https://world.openfoodfacts.org/api/v2/product/<codice>.json`. È un link `https://images.openfoodfacts.org/…`.
     - **Alimenti freschi**: usa un'immagine di Wikimedia Commons nel formato
       `https://upload.wikimedia.org/wikipedia/commons/thumb/…/250px-….jpg`.
     
     Questi due siti permettono all'app di salvare la foto nei dati. Con altri siti la foto si vede solo con la rete, se si vede.
-12. **Le preparazioni** dicono quando cucinare (`data`), cosa (`piatti[].nome`), con quali alimenti (`alimenti`, i nomi) e per quali pasti (`per`).
+13. **Le preparazioni** dicono quando cucinare (`data`), cosa (`piatti[].nome`), con quali alimenti (`alimenti`, i nomi) e per quali pasti (`per`).
     - `titolo` è facoltativo: un nome breve per la sessione, per esempio `"Domenica pomeriggio"`.
     - `per` è un elenco di `{"data", "pasto"}`.
     - Le quantità non servono: l'app le calcola dai pasti, sia il totale da cucinare sia quanto mettere in ogni schiscetta.
-13. **I macro li calcola l'app** dall'anagrafica. Non scrivere i totali dei pasti o dei giorni.
+14. **I macro li calcola l'app** dall'anagrafica. Non scrivere i totali dei pasti o dei giorni.
     - Fa eccezione la stima dei pasti liberi.
     - Tieni ogni valore di ogni giornata **dentro il suo intervallo**. «Vicino» è accettabile; «lontano» no.
 
@@ -126,6 +134,7 @@ Otto giorni, da domenica a domenica: il giorno in cui si prepara il piano e tutt
 - una serata impegnata;
 - una colazione e una cena con alternative;
 - una cena libera;
+- una ricetta, con i passaggi, nel pranzo di martedì;
 - due sessioni di preparazione.
 
 È il primo piano, con l'anagrafica ancora vuota: per questo tutti gli alimenti sono in `alimenti_nuovi`. Dalla settimana dopo
@@ -242,11 +251,25 @@ I codici a barre dell'esempio sono finti: iniziano con 2, la serie dei codici a 
           "alimenti": [{"nome": "Yogurt greco 0%", "grammi": 170}, {"nome": "Mandorle", "grammi": 15}]
         },
         "pranzo": {
-          "alimenti": [
-            {"nome": "Riso basmati", "grammi": 200},
-            {"nome": "Petto di pollo", "grammi": 160},
-            {"nome": "Zucchine", "grammi": 120},
-            {"nome": "Olio extravergine d'oliva", "grammi": 15}
+          "ricette": [
+            {
+              "nome": "Pollo al forno con riso e zucchine",
+              "tempo_min": 35,
+              "dosi": 1,
+              "passaggi": [
+                "Accendi il forno a 200 gradi.",
+                "Taglia le zucchine a rondelle e il pollo a pezzi, condisci con l'olio.",
+                "Inforna per 25 minuti, girando a metà.",
+                "Intanto cuoci il riso in acqua salata."
+              ],
+              "note": "Si prepara la domenica per tre schiscette.",
+              "alimenti": [
+                {"nome": "Riso basmati", "grammi": 200},
+                {"nome": "Petto di pollo", "grammi": 160},
+                {"nome": "Zucchine", "grammi": 120},
+                {"nome": "Olio extravergine d'oliva", "grammi": 15}
+              ]
+            }
           ]
         },
         "spuntino_pomeriggio": {

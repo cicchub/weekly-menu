@@ -780,5 +780,80 @@ prova('importazione: un alimento nuovo senza reparto prende quello proposto; con
   assert.deepStrictEqual(rep, { 'Fusi di pollo': 'Carne', 'Merluzzo': 'Altro', 'Sale fino': 'Altro' });
 });
 
+console.log('Ricette dentro i pasti');
+const sommaV = (a, b) => Object.fromEntries(P.MACRO.map((k) => [k, (a[k] || 0) + (b[k] || 0)]));
+const conRicette = () => piano([giorno({ cena: { alimenti: [{ nome: 'Riso basmati', grammi: 60 }], ricette: [
+  { nome: 'Burrito di pollo', tempo_min: 20, dosi: 2, note: ' In frigo un giorno. ', passaggi: ['Scalda la piadina.', ' ', 'Cuoci il pollo.'],
+    alimenti: [{ nome: 'Petto di pollo', grammi: 130 }, { nome: 'Yogurt greco 0%', grammi: 50 }] }],
+  alternative: [{ ricette: [{ nome: 'Insalata di pollo', alimenti: [{ nome: 'Petto di pollo', grammi: 150 }] }] }, [{ nome: 'Riso basmati', grammi: 80 }]] } })]);
+prova('importazione: ricette nel pasto e nelle alternative, gli alimenti fuori restano normali', () => {
+  const A = P.analizza(conRicette(), { alimenti: anag() });
+  assert.deepStrictEqual(A.errori, []);
+  assert.deepStrictEqual(A.ricette.map((r) => [r.nome, r.alimenti, r.passaggi, r.alternativa || 0]), [['Burrito di pollo', 2, 2, 0], ['Insalata di pollo', 1, 0, 1]]);
+  const C = P.costruisci(A, {}, { alimenti: anag() }); const c = C.giorni['2026-11-16'].pasti.cena;
+  assert.deepStrictEqual(c.ricette, { r0: { nome: 'Burrito di pollo', passaggi: ['Scalda la piadina.', 'Cuoci il pollo.'], tempo_min: 20, dosi: '2', note: 'In frigo un giorno.' } });
+  assert.deepStrictEqual(c.alimenti, { i0: { cibo: 'riso-basmati', g: 60 }, i1: { cibo: 'petto-di-pollo', g: 130, ricetta: 'r0' }, i2: { cibo: 'yogurt-greco-0', g: 50, ricetta: 'r0' } });
+  assert.deepStrictEqual(c.alternative.v1, { alimenti: { i0: { cibo: 'petto-di-pollo', g: 150, ricetta: 'r0' } }, ricette: { r0: { nome: 'Insalata di pollo' } } });
+  assert.deepStrictEqual(c.alternative.v2, { alimenti: { i0: { cibo: 'riso-basmati', g: 80 } } });
+});
+prova('importazione: gli alimenti delle ricette contano come gli altri (totali, spesa, preparazioni)', () => {
+  const C = P.costruisci(P.analizza(conRicette(), { alimenti: anag() }), {}, { alimenti: anag() });
+  const day = C.giorni['2026-11-16']; const an = anag();
+  const atteso = sommaV(sommaV(P.perGrammi(an['riso-basmati'], 60), P.perGrammi(an['petto-di-pollo'], 130)), P.perGrammi(an['yogurt-greco-0'], 50));
+  assert.deepStrictEqual(P.totaleGiorno(day, an), atteso);
+  assert.deepStrictEqual(P.righeSpesa([day], an).map((r) => r.cibo + ' ' + r.g).sort(), ['petto-di-pollo 130', 'riso-basmati 60', 'yogurt-greco-0 50']);
+  const prep = P.calcolaPreparazioni({ preparazioni: [{ data: '2026-11-15', piatti: [{ nome: 'Burrito', alimenti: ['petto-di-pollo'], per: [{ data: '2026-11-16', pasto: 'cena' }] }] }] }, () => day, an);
+  assert.deepStrictEqual(prep[0].piatti[0].totali, [{ cibo: 'petto-di-pollo', g: 130 }]);
+});
+prova('importazione: errori e avvisi delle ricette', () => {
+  const A = P.analizza(piano([giorno({ cena: { ricette: [{ alimenti: [{ nome: 'Riso basmati', grammi: 60 }] }, { nome: 'Vuota', alimenti: [] }, { nome: 'Passi strani', passaggi: 'tutto insieme', tempo_min: -3, dosi: {}, alimenti: [{ nome: 'Riso basmati', grammi: 60 }] }] },
+    pranzo: { ricette: 'boh' } })]), { alimenti: anag() });
+  const t = A.errori.join('\n');
+  for (const atteso of ['ricetta 1: manca il "nome"', '«Vuota»: mancano gli "alimenti"', '«Passi strani»: "passaggi" deve essere un elenco', '"ricette" deve essere un elenco']) assert.ok(t.includes(atteso), atteso + '\n' + t);
+  assert.ok(/"tempo_min"/.test(A.avvisi.join()) && /"dosi"/.test(A.avvisi.join()));
+});
+prova('un piano senza ricette resta come prima', () => {
+  /* l'esempio di FORMATO.md con la ricetta riportata a semplici alimenti del pasto, come i piani di prima */
+  const e = esempio(); let n = 0;
+  for (const g of e.giorni) for (const m of Object.values(g.pasti)) if (m.ricette) { m.alimenti = (m.alimenti || []).concat(...m.ricette.map((r) => r.alimenti)); delete m.ricette; n++; }
+  assert.strictEqual(n, 1, 'l’esempio ha una ricetta');
+  const C = P.costruisci(P.analizza(JSON.stringify(e), { alimenti: {} }), {}, { alimenti: {} });
+  for (const day of Object.values(C.giorni)) for (const m of Object.values(day.pasti)) {
+    assert.ok(!('ricette' in m)); assert.ok(Object.values(m.alimenti).every((e) => !('ricetta' in e)));
+  }
+});
+prova('ricette nel pasto: elenco, alimenti dentro e fuori, totale, elimina e rimetti, alternativa', () => {
+  const an = anag();
+  const m = { alimenti: { a: { cibo: 'riso-basmati', g: 60 }, b: { cibo: 'petto-di-pollo', g: 130, ricetta: 'r1' }, c: { cibo: 'yogurt-greco-0', g: 50, ricetta: 'r1' }, d: { cibo: 'riso-basmati', g: 10, ricetta: 'sparita' } },
+    ricette: { r1: { nome: 'Burrito' }, r0: { nome: 'Insalata' }, rotta: { passaggi: [] } } };
+  assert.deepStrictEqual(P.ricetteDi(m).map((x) => x.id), ['r0', 'r1'], 'senza nome non è una ricetta; in ordine di codice');
+  assert.deepStrictEqual(P.vociRicetta(m, 'r1').map((x) => x.id), ['b', 'c']);
+  assert.deepStrictEqual(P.vociSciolte(m).map((x) => x.id), ['a', 'd'], 'una ricetta che non c’è più: alimento normale');
+  assert.deepStrictEqual(P.totaleRicetta(m, 'r1', an), sommaV(P.perGrammi(an['petto-di-pollo'], 130), P.perGrammi(an['yogurt-greco-0'], 50)));
+  const prima = clona(m);
+  let t = P.eliminaRicetta(m, 'r1', false);
+  assert.ok(!m.ricette.r1); assert.deepStrictEqual(Object.keys(m.alimenti), ['a', 'b', 'c', 'd']); assert.ok(!('ricetta' in m.alimenti.b));
+  P.rimettiRicetta(m, t); assert.deepStrictEqual(m, prima);
+  t = P.eliminaRicetta(m, 'r1', true);
+  assert.deepStrictEqual(Object.keys(m.alimenti), ['a', 'd']);
+  P.rimettiRicetta(m, t); assert.deepStrictEqual(m, prima);
+  P.eliminaRicetta(m, 'r0', false); P.eliminaRicetta(m, 'r1', false); delete m.ricette.rotta; P.eliminaRicetta(m, 'nessuna', false);
+  const m2 = clona(prima); delete m2.ricette.r0; delete m2.ricette.rotta; P.eliminaRicetta(m2, 'r1', true); assert.ok(!('ricette' in m2), 'senza ricette il campo sparisce');
+  /* scegliere un'alternativa: alimenti e ricette passano insieme */
+  const p = { alimenti: { a: { cibo: 'riso-basmati', g: 60, ricetta: 'r0' } }, ricette: { r0: { nome: 'Riso' } } };
+  const alt = { alimenti: { x: { cibo: 'petto-di-pollo', g: 150 } } };
+  P.scambiaAlternativa(p, alt);
+  assert.deepStrictEqual(p, { alimenti: { x: { cibo: 'petto-di-pollo', g: 150 } } });
+  assert.deepStrictEqual(alt, { alimenti: { a: { cibo: 'riso-basmati', g: 60, ricetta: 'r0' } }, ricette: { r0: { nome: 'Riso' } } });
+  P.scambiaAlternativa(p, alt); assert.deepStrictEqual(p.ricette, { r0: { nome: 'Riso' } }); assert.ok(!('ricette' in alt));
+});
+prova('ricette: un piano nuovo sostituisce il giorno, ma il pasto mangiato tiene le sue ricette', () => {
+  const vecchio = P.giornoVuoto('riposo');
+  vecchio.pasti.cena = { nome: 'Cena', ora: '20:00', mangiato: true, alimenti: { i0: { cibo: 'riso-basmati', g: 60, ricetta: 'r0' } }, ricette: { r0: { nome: 'Riso', aperta: true } } };
+  const C = P.costruisci(P.analizza(conRicette(), { alimenti: anag() }), {}, { alimenti: anag() });
+  const out = P.sostituisci(vecchio, C.giorni['2026-11-16']);
+  assert.deepStrictEqual(out.pasti.cena.ricette, { r0: { nome: 'Riso', aperta: true } });
+});
+
 console.log('\n' + ok + ' prove riuscite, ' + ko + ' fallite');
 process.exit(ko ? 1 : 0);

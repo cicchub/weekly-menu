@@ -236,6 +236,37 @@ function totalePasto(m, anagrafica) {
   if (m.libero) { const s = isObj(m.stima) ? m.stima : {}; const o = zero(); for (const k of MACRO) o[k] = +s[k] || 0; return o; }
   return totaleVoci(m.alimenti, anagrafica);
 }
+/* ---------- ricette dentro i pasti ----------
+   m.ricette = { id: { nome, passaggi?, tempo_min?, dosi?, note?, aperta? } }; un alimento del pasto che sta in una ricetta ha
+   «ricetta»: l'id. Un alimento con una ricetta che non c'è più è un alimento normale del pasto */
+const ricetteDi = (m) => Object.entries(isObj(m) && isObj(m.ricette) ? m.ricette : {}).filter(([, r]) => isObj(r) && typeof r.nome === 'string')
+  .map(([id, r]) => ({ id, r })).sort((x, y) => x.id.localeCompare(y.id));
+const vociRicetta = (m, rid) => vociDi(m).filter(({ e }) => e.ricetta === rid);
+function vociSciolte(m) { const ci = new Set(ricetteDi(m).map((x) => x.id)); return vociDi(m).filter(({ e }) => !(e.ricetta && ci.has(e.ricetta))); }
+function totaleRicetta(m, rid, anagrafica) { const o = {}; for (const { id, e } of vociRicetta(m, rid)) o[id] = e; return totaleVoci(o, anagrafica); }
+/* elimina una ricetta: con conAlimenti anche i suoi alimenti, altrimenti restano nel pasto come alimenti normali.
+   Restituisce quello che serve per rimetterla com'era (rimettiRicetta) */
+function eliminaRicetta(m, rid, conAlimenti) {
+  if (!isObj(m) || !isObj(m.ricette) || !isObj(m.ricette[rid])) return null;
+  const tolta = { id: rid, ricetta: clona(m.ricette[rid]), voci: {} };
+  for (const { id, e } of vociRicetta(m, rid)) { tolta.voci[id] = clona(e); if (conAlimenti) delete m.alimenti[id]; else delete e.ricetta; }
+  delete m.ricette[rid];
+  if (!Object.keys(m.ricette).length) delete m.ricette;
+  return tolta;
+}
+function rimettiRicetta(m, tolta) {
+  if (!isObj(m) || !tolta) return;
+  if (!isObj(m.ricette)) m.ricette = {};
+  m.ricette[tolta.id] = clona(tolta.ricetta);
+  if (!isObj(m.alimenti)) m.alimenti = {};
+  for (const [id, e] of Object.entries(tolta.voci)) m.alimenti[id] = clona(e);
+}
+/* scegliere un'alternativa: il pasto di adesso diventa l'alternativa, con le sue ricette */
+function scambiaAlternativa(m, a) {
+  const al = m.alimenti; m.alimenti = a.alimenti; a.alimenti = al;
+  const ri = m.ricette; if (a.ricette !== undefined) m.ricette = a.ricette; else delete m.ricette;
+  if (ri !== undefined) a.ricette = ri; else delete a.ricette;
+}
 function totaleGiorno(day, anagrafica) {
   let t = zero();
   for (const m of Object.values(isObj(day) && isObj(day.pasti) ? day.pasti : {})) t = somma(t, totalePasto(m, anagrafica));
@@ -355,7 +386,7 @@ function analizza(testo, ctx) {
   ctx = ctx || {};
   const anag = isObj(ctx.alimenti) ? ctx.alimenti : {};
   const tipi = Array.isArray(ctx.tipi) && ctx.tipi.length ? ctx.tipi : Object.keys(OBIETTIVI_INIZIALI.tipi);
-  const A = { ok: false, errori: [], avvisi: [], dal: null, al: null, date: [], giorni: [], nuovi: [], riferimenti: [], domande: [], preparazioni: [] };
+  const A = { ok: false, errori: [], avvisi: [], dal: null, al: null, date: [], giorni: [], nuovi: [], riferimenti: [], domande: [], preparazioni: [], ricette: [] };
   const err = (s) => A.errori.push(s); const avv = (s) => A.avvisi.push(s);
   const { dati, errore } = estrai(testo);
   if (errore) { err(errore); return A; }
@@ -448,6 +479,37 @@ function analizza(testo, ctx) {
     }
     return out;
   };
+  /* le ricette di un pasto (o di un'alternativa): un titolo che raggruppa alcuni alimenti del pasto, con passaggi, tempo,
+     dosi e note facoltativi. Non è un'anagrafica: esiste solo dentro quel pasto */
+  const ricette = (lista, dove) => {
+    if (lista === undefined) return [];
+    if (!Array.isArray(lista)) { err(dove + ': "ricette" deve essere un elenco, tra [ e ].'); return []; }
+    const out = [];
+    lista.forEach((r, i) => {
+      if (!isObj(r) || typeof r.nome !== 'string' || !r.nome.trim()) { err(dove + ', ricetta ' + (i + 1) + ': manca il "nome".'); return; }
+      const qui = dove + ', ricetta «' + r.nome.trim() + '»';
+      const R = { nome: r.nome.trim() };
+      if (r.passaggi !== undefined) {
+        if (!Array.isArray(r.passaggi) || r.passaggi.some((x) => typeof x !== 'string')) err(qui + ': "passaggi" deve essere un elenco di frasi, tra [ e ].');
+        else { const p = r.passaggi.map((x) => x.trim()).filter(Boolean); if (p.length) R.passaggi = p; }
+      }
+      if (r.tempo_min !== undefined && r.tempo_min !== null) {
+        if (numero(r.tempo_min) && r.tempo_min > 0 && r.tempo_min <= 1440) R.tempo_min = Math.round(r.tempo_min);
+        else avv(qui + ': "tempo_min" deve essere un numero di minuti, lo ignoro.');
+      }
+      if (r.dosi !== undefined && r.dosi !== null && r.dosi !== '') {
+        if ((typeof r.dosi === 'string' && r.dosi.trim()) || (numero(r.dosi) && r.dosi > 0)) R.dosi = String(r.dosi).trim();
+        else avv(qui + ': "dosi" non è valido, lo ignoro.');
+      }
+      if (r.note !== undefined && r.note !== null && r.note !== '') {
+        if (typeof r.note === 'string') { if (r.note.trim()) R.note = r.note.trim(); } else avv(qui + ': "note" deve essere un testo, lo ignoro.');
+      }
+      if (!Array.isArray(r.alimenti) || !r.alimenti.length) { err(qui + ': mancano gli "alimenti" della ricetta.'); return; }
+      R.voci = voci(r.alimenti, qui);
+      if (R.voci.length) out.push(R);
+    });
+    return out;
+  };
 
   /* le date del piano: «settimana.dal» e «settimana.al» sono il primo e l'ultimo giorno, quanti giorni vuoi
      (anche a cavallo di due settimane, oggi compreso); si controlla solo che siano date valide e in ordine */
@@ -499,20 +561,26 @@ function analizza(testo, ctx) {
       }
       if (m.libero !== undefined && m.libero !== false) err(qui + ': "libero" deve essere true o false.');
       const principali = m.alimenti === undefined ? [] : voci(m.alimenti, qui);
-      if (!principali.length && m.alimenti !== undefined && Array.isArray(m.alimenti) && !m.alimenti.length) avv(qui + ': il pasto è vuoto.');
+      const ric = ricette(m.ricette, qui);
+      if (!principali.length && !ric.length && m.alimenti !== undefined && Array.isArray(m.alimenti) && !m.alimenti.length) avv(qui + ': il pasto è vuoto.');
+      for (const r of ric) A.ricette.push({ data: g.data, pasto: pid, nome: r.nome, alimenti: r.voci.length, passaggi: (r.passaggi || []).length });
       const alternative = [];
       if (m.alternative !== undefined) {
         if (!Array.isArray(m.alternative)) err(qui + ': "alternative" deve essere un elenco, tra [ e ].');
         else {
           if (m.alternative.length > 2) err(qui + ': al massimo 2 alternative.');
           m.alternative.slice(0, 2).forEach((alt, i) => {
+            const dove = qui + ', alternativa ' + (i + 1);
             const lista = Array.isArray(alt) ? alt : isObj(alt) ? alt.alimenti : null;
-            const v = voci(lista, qui + ', alternativa ' + (i + 1));
-            if (v.length) alternative.push(v); else if (Array.isArray(lista)) err(qui + ', alternativa ' + (i + 1) + ': è vuota.');
+            /* un'alternativa può avere ricette, come il pasto; allora gli alimenti fuori dalle ricette possono mancare */
+            const rA = isObj(alt) ? ricette(alt.ricette, dove) : [];
+            const v = lista === undefined && rA.length ? [] : voci(lista, dove);
+            for (const r of rA) A.ricette.push({ data: g.data, pasto: pid, nome: r.nome, alimenti: r.voci.length, passaggi: (r.passaggi || []).length, alternativa: i + 1 });
+            if (v.length || rA.length) alternative.push({ voci: v, ricette: rA }); else if (Array.isArray(lista)) err(dove + ': è vuota.');
           });
         }
       }
-      G.pasti[pid] = { libero: false, voci: principali, alternative, ora };
+      G.pasti[pid] = { libero: false, voci: principali, ricette: ric, alternative, ora };
     }
     A.giorni.push(G);
   }
@@ -625,7 +693,20 @@ function costruisci(A, risposte, ctx) {
     else if (e.tipo === 'nuovo') mappa[r.k] = idNuovo[e.idx];
     else if (e.tipo === 'simile') mappa[r.k] = R[r.k] === true ? e.candidato : null;
   }
-  const comeAlimenti = (v) => { const o = {}; v.forEach((x, i) => { o['i' + i] = { cibo: mappa[x.k], g: x.g }; }); return o; };
+  /* gli alimenti del pasto (o dell'alternativa) e quelli delle sue ricette stanno tutti in «alimenti»; quelli di una ricetta
+     hanno in più «ricetta», il codice della ricetta in «ricette». Così totali, spesa, preparazioni e consigli li contano come prima */
+  const comePasto = (v, ric) => {
+    const out = { alimenti: {} }; let n = 0;
+    const metti = (x, rid) => { const e = { cibo: mappa[x.k], g: x.g }; if (rid) e.ricetta = rid; out.alimenti['i' + n++] = e; };
+    v.forEach((x) => metti(x));
+    (ric || []).forEach((r, j) => {
+      const rid = 'r' + j; if (!out.ricette) out.ricette = {};
+      const R = { nome: r.nome }; for (const c of ['passaggi', 'tempo_min', 'dosi', 'note']) if (r[c] !== undefined) R[c] = clona(r[c]);
+      out.ricette[rid] = R;
+      r.voci.forEach((x) => metti(x, rid));
+    });
+    return out;
+  };
   const giorni = {};
   for (const G of A.giorni) {
     const day = giornoVuoto(G.tipo || 'riposo');
@@ -634,8 +715,8 @@ function costruisci(A, risposte, ctx) {
       const P = day.pasti[pid];
       if (m.ora) P.ora = m.ora;
       if (m.libero) { Object.assign(P, { libero: true, descrizione: m.descrizione, stima: clona(m.stima), alimenti: {} }); continue; }
-      P.alimenti = comeAlimenti(m.voci);
-      if (m.alternative.length) { P.alternative = {}; m.alternative.forEach((v, i) => { P.alternative['v' + (i + 1)] = { alimenti: comeAlimenti(v) }; }); }
+      Object.assign(P, comePasto(m.voci, m.ricette));
+      if (m.alternative.length) { P.alternative = {}; m.alternative.forEach((a, i) => { P.alternative['v' + (i + 1)] = comePasto(a.voci, a.ricette); }); }
     }
     giorni[G.data] = day;
   }
@@ -1264,6 +1345,7 @@ const Piano = {
   MACRO, NOMI_MACRO, DURATA_SPUNTA, proponiReparto, PASTI, ID_PASTI, REPARTI, BANCO, VICINO, OBIETTIVI_INIZIALI,
   chiaveNome, idDaNome, dateTra, quantita,
   MARCHE, marcheNote, proponiNome, valori, zero, perGrammi, vociDi, alimentoVoce, valoriUguali, bloccaValori, sbloccaPasto, totaleVoci, totalePasto, totaleGiorno, intervalliDi, vicinoDi, valuta, lontani, descriviStato, migraObiettivi,
+  ricetteDi, vociRicetta, vociSciolte, totaleRicetta, eliminaRicetta, rimettiRicetta, scambiaAlternativa,
   giornoVuoto, regoleUnione, haContenuto, sostituisci, estrai, analizza, stato, costruisci, calcolaPreparazioni, togliGiorniDaPreparazioni,
   repartoDi, repartiValidi, impostaReparti, repartiInUso, rinominaReparto, eliminaReparto, aggiungiReparto, migraAlimenti, righeSpesa, titoloSpesa, quandoSpesa, vistaRiga,
   unitaDi, unitaValida, quantitaDi, quantitaParti, siglaUnita, passoDi, inUnita, daUnita, cerca, leggiEtichetta, pulisciSpesa, migraSpesa, sezioneDi, vistaSpesa, ordinaSpesa, aggiornaSpesa, aggiungiRiga, togliRighe, rimettiRighe,
