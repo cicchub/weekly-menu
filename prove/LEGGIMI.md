@@ -27,7 +27,8 @@ Alla fine ogni file scrive quante prove sono riuscite e quante fallite; se una f
   ricordato, righe cancellate e «Annulla», righe spuntate che si cancellano un’ora dopo la spunta;
 - le modifiche non retroattive: i pasti mangiati e i giorni passati tengono i valori di allora;
 - le unità di misura (grammi, millilitri, pezzi), la ricerca tollerante e la lettura del testo dell'etichetta;
-- la regola dei nomi «Nome alimento (Marca)».
+- la regola dei nomi «Nome alimento (Marca)»;
+- il reparto proposto per gli alimenti nuovi, a mano e dall'importazione.
 
 `test-archivio.js` prova l'unione delle modifiche, con le stesse regole che usa l'app, e la sincronizzazione con un finto
 GitHub in memoria: primo collegamento, telefono nuovo, modifiche da due dispositivi, conflitti, invii incrociati, token

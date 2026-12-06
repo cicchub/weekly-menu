@@ -98,6 +98,10 @@ Per un alimento che non c'è, ricava i valori per 100 g dalla foto della tabella
   Se un nome è solo simile a uno dell'anagrafica, chiede se è lo stesso alimento. Un alimento sconosciuto e senza valori è un errore.
 - **Non crea doppioni.** Un alimento «nuovo» già presente in anagrafica completa solo quello che manca (foto, codice a barre,
   confezione, reparto, unità). I valori restano quelli dell'anagrafica.
+- **Propone il reparto** di un alimento nuovo senza `reparto`: quello degli alimenti dell'anagrafica con parole del nome in
+  comune («Fusi di pollo» va dove sta «Petto di pollo»), altrimenti quello delle parole più comuni (pollo → «Carne»,
+  salmone → «Pesce», yogurt → «Salumi, formaggi, latticini e uova», zucchine → «Frutta e verdura»), se quel reparto esiste;
+  altrimenti «Altro». Il reparto scritto nel piano vince sempre.
 - **Mostra un riepilogo** e salva solo dopo la conferma:
   - alimenti nuovi;
   - alimenti riconosciuti;

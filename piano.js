@@ -374,6 +374,7 @@ function analizza(testo, ctx) {
   };
   const nuovi = Array.isArray(dati.alimenti_nuovi) ? dati.alimenti_nuovi : [];
   if (dati.alimenti_nuovi !== undefined && !Array.isArray(dati.alimenti_nuovi)) err('"alimenti_nuovi" deve essere un elenco, tra [ e ].');
+  const nuoviConReparto = {};
   nuovi.forEach((n, i) => {
     const dove = 'Alimento nuovo ' + (i + 1);
     if (!isObj(n) || typeof n.nome !== 'string' || !n.nome.trim()) { err(dove + ': manca il nome.'); return; }
@@ -399,8 +400,11 @@ function analizza(testo, ctx) {
       if (typeof n.foto === 'string' && (/^https:\/\/\S+$/.test(n.foto) || /^data:image\/(jpeg|png|webp);base64,/.test(n.foto))) foto = n.foto;
       else avv(qui + ': il link della foto non è valido (deve iniziare con https://), lo ignoro.');
     }
+    /* senza reparto: quello più probabile dal nome (proponiReparto), tra quelli che esistono; contano anche gli alimenti
+       nuovi dello stesso piano che il reparto ce l'hanno */
+    if (reparto) nuoviConReparto['nuovo-' + i] = { nome, reparto };
     A.nuovi.push({ idx: A.nuovi.length, nome, chiave: chiaveNome(nome), codice: codiceDi(n.codice_a_barre, qui), per_100g: per,
-      porzione_g: pos(n.porzione_g, 'porzione_g') || 100, confezione_g: pos(n.confezione_g, 'confezione_g'), reparto, foto, unita: un.ok ? un.unita : undefined });
+      porzione_g: pos(n.porzione_g, 'porzione_g') || 100, confezione_g: pos(n.confezione_g, 'confezione_g'), reparto, repartoProposto: reparto ? null : proponiReparto(nome, Object.assign({}, anag, nuoviConReparto)), foto, unita: un.ok ? un.unita : undefined });
   });
   /* niente doppioni tra gli alimenti nuovi */
   for (let i = 0; i < A.nuovi.length; i++) for (let j = i + 1; j < A.nuovi.length; j++) {
@@ -606,7 +610,7 @@ function costruisci(A, risposte, ctx) {
       continue;
     }
     id = idDaNome(n.nome, usati);
-    const rec = { nome: n.nome, per_100g: clona(n.per_100g), porzione_g: n.porzione_g, reparto: n.reparto || 'Altro', fonte: 'importazione' };
+    const rec = { nome: n.nome, per_100g: clona(n.per_100g), porzione_g: n.porzione_g, reparto: n.reparto || n.repartoProposto || 'Altro', fonte: 'importazione' };
     if (n.confezione_g) rec.confezione_g = n.confezione_g;
     if (n.codice) rec.codice_a_barre = n.codice;
     if (n.foto) rec.foto = n.foto;
@@ -705,6 +709,44 @@ function rinominaReparto(fileAlimenti, spesa, vecchio, nuovo) {
   for (const r of Object.values(s.righe)) if (isObj(r) && !r.dal_piano && r.sezione === vecchio) r.sezione = nuovo;
   return { alimenti: a, spesa: s };
 }
+/* il reparto più probabile per un alimento nuovo, dal nome, senza AI e tra i reparti che esistono:
+   1. le parole del nome (senza la marca tra parentesi) confrontate con gli alimenti già in anagrafica: «Fusi di pollo» va dove
+      sta «Petto di pollo». Vince il reparto con più parole in comune; a pari merito quello con più alimenti così;
+   2. altrimenti una tabella di parole chiave per i reparti comuni, usata solo se quel reparto esiste;
+   3. altrimenti «Altro» */
+const PAROLE_REPARTO = {
+  'Carne': 'pollo polli tacchino manzo vitello vitellone maiale suino agnello coniglio cavallo hamburger macinato salsiccia salsicce bistecca bistecche fesa lonza arista cotoletta cotolette spezzatino scaloppine sovracoscia sovracosce fusi',
+  'Pesce': 'pesce salmone tonno merluzzo orata branzino spigola sgombro alici acciughe sardine gamberi gamberetti calamari polpo seppie cozze vongole trota platessa nasello baccala sogliola surimi',
+  [BANCO]: 'yogurt skyr kefir latte mozzarella mozzarelle uova uovo albume albumi prosciutto bresaola speck mortadella salame ricotta formaggio formaggi parmigiano grana stracchino scamorza provola feta emmental fontina pecorino philadelphia burrata quark',
+  'Frutta e verdura': 'frutta verdura mela mele banana banane pera pere arancia arance mandarini clementine kiwi fragole mirtilli lamponi uva ananas pesche albicocche limone limoni avocado melone anguria insalata lattuga rucola spinaci zucchine zucchina pomodori pomodoro pomodorini carote carota cipolla cipolle peperoni peperone melanzane melanzana broccoli cavolfiore cavolo finocchio finocchi patate patata funghi sedano cetrioli cetriolo fagiolini asparagi zucca aglio prezzemolo basilico',
+};
+const CHIAVI_REPARTO = (() => { const m = new Map(); for (const [r, t] of Object.entries(PAROLE_REPARTO)) for (const w of t.split(' ')) m.set(w, r); return m; })();
+/* parole che descrivono e non dicono che cos'è: «Pane bianco» non porta «Yogurt bianco» nel reparto del pane */
+const DESCRITTIVE = new Set('bianco bianca bianchi integrale integrali light magro magra magri intero intera fresco fresca freschi bio biologico biologica classico classica naturale zero senza greco greca rosso rossa verde verdi nero nera dolce piccolo grande extra cotto cotta crudo cruda secco secca surgelato surgelata grattugiato scremato parzialmente gusto tipo fette fetta pezzi vaschetta confezione'.split(' '));
+const paroleNome = (nome) => parole(String(nome == null ? '' : nome).replace(/\([^)]*\)/g, ' ')).filter((w) => !/^\d+$/.test(w));
+function proponiReparto(nome, anagrafica) {
+  const mie = paroleNome(nome); if (!mie.length) return 'Altro';
+  const radici = new Set(mie.filter((w) => !DESCRITTIVE.has(w)).map(radice));
+  const punti = {};
+  for (const a of Object.values(isObj(anagrafica) ? anagrafica : {})) {
+    if (!isObj(a) || !a.reparto) continue;
+    const sue = paroleNome(a.nome);
+    /* conta di più la prima parola, che di solito dice che cos'è («Fusi» di pollo, «Yogurt» greco) */
+    let comuni = new Set(sue.map(radice).filter((w) => radici.has(w))).size;
+    if (comuni && sue[0] && radice(sue[0]) === radice(mie[0])) comuni += 0.5;
+    if (!comuni) continue;
+    const r = repartoDi(a.reparto); const p = punti[r] || (punti[r] = { comuni: 0, quanti: 0 });
+    if (comuni > p.comuni) { p.comuni = comuni; p.quanti = 1; } else if (comuni === p.comuni) p.quanti++;
+  }
+  const migliore = Object.entries(punti).sort((x, y) => y[1].comuni - x[1].comuni || y[1].quanti - x[1].quanti || REP.indexOf(x[0]) - REP.indexOf(y[0]))[0];
+  if (migliore) return migliore[0];
+  for (const w of mie) {
+    const r = CHIAVI_REPARTO.get(w);
+    if (r) { const esiste = REP.find((x) => normalizza(x) === normalizza(r)); if (esiste) return esiste; }
+  }
+  return 'Altro';
+}
+
 /* toglie un reparto: i suoi alimenti e le sue righe vanno in «Altro», in fondo */
 function eliminaReparto(fileAlimenti, spesa, nome) {
   const a = clona(fileAlimenti); const s = migraSpesa(spesa);
@@ -1200,7 +1242,7 @@ function consigli(day, ctx) {
 
 /* quello che usano l'app e le prove */
 const Piano = {
-  MACRO, NOMI_MACRO, DURATA_SPUNTA, PASTI, ID_PASTI, REPARTI, BANCO, VICINO, OBIETTIVI_INIZIALI,
+  MACRO, NOMI_MACRO, DURATA_SPUNTA, proponiReparto, PASTI, ID_PASTI, REPARTI, BANCO, VICINO, OBIETTIVI_INIZIALI,
   chiaveNome, idDaNome, dateTra, quantita,
   MARCHE, marcheNote, proponiNome, valori, zero, perGrammi, vociDi, alimentoVoce, valoriUguali, bloccaValori, sbloccaPasto, totaleVoci, totalePasto, totaleGiorno, intervalliDi, vicinoDi, valuta, lontani, descriviStato, migraObiettivi,
   giornoVuoto, regoleUnione, haContenuto, sostituisci, estrai, analizza, stato, costruisci, calcolaPreparazioni,

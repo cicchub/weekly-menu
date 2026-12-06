@@ -697,5 +697,44 @@ prova('una riga tua in un reparto che non c’è più si vede in «Altro»', () 
   assert.strictEqual(P.sezioneDi(s.righe.m1, {}), 'Altro');
 });
 
+console.log('Reparto proposto per gli alimenti nuovi');
+const anagReparti = () => ({
+  'petto-di-pollo': { nome: 'Petto di pollo (Amadori)', reparto: 'Carne' },
+  'brodo-di-pollo': { nome: 'Brodo di pollo (Star)', reparto: 'Altro' },
+  'pane-bianco': { nome: 'Pane bianco', reparto: 'Altro' },
+  'yogurt-greco': { nome: 'Yogurt greco 0% (Fage)', reparto: P.BANCO },
+});
+prova('dal nome: prima gli alimenti già in anagrafica, con le parole in comune', () => {
+  assert.strictEqual(P.proponiReparto('Fusi di pollo', anagReparti()), 'Carne');
+  assert.strictEqual(P.proponiReparto('Petto di tacchino', anagReparti()), 'Carne');
+  /* una parola che descrive soltanto non basta: «bianco» non porta lo yogurt nel reparto del pane */
+  assert.strictEqual(P.proponiReparto('Yogurt bianco (Müller)', anagReparti()), P.BANCO);
+  /* la marca tra parentesi non conta */
+  assert.strictEqual(P.proponiReparto('Riso (Amadori)', anagReparti()), 'Altro');
+});
+prova('dal nome: poi le parole chiave, solo per i reparti che esistono', () => {
+  assert.strictEqual(P.proponiReparto('Salmone affumicato', {}), 'Pesce');
+  assert.strictEqual(P.proponiReparto('Mozzarella light', {}), P.BANCO);
+  assert.strictEqual(P.proponiReparto('Uova', {}), P.BANCO);
+  assert.strictEqual(P.proponiReparto('Zucchine', {}), 'Frutta e verdura');
+  assert.strictEqual(P.proponiReparto('Manzo macinato', {}), 'Carne');
+  assert.strictEqual(P.proponiReparto('Pasta (Barilla)', {}), 'Altro');
+  assert.strictEqual(P.proponiReparto('', {}), 'Altro');
+  P.impostaReparti(['Ortofrutta', 'Carne', 'Altro']);
+  try {
+    assert.strictEqual(P.proponiReparto('Salmone', {}), 'Altro', 'il reparto Pesce non c’è');
+    assert.strictEqual(P.proponiReparto('Pollo', {}), 'Carne');
+    assert.strictEqual(P.proponiReparto('Zucchine', { z: { nome: 'Zucchine tonde', reparto: 'Ortofrutta' } }), 'Ortofrutta');
+  } finally { P.impostaReparti(P.REPARTI); }
+});
+prova('importazione: un alimento nuovo senza reparto prende quello proposto; con il reparto resta il suo', () => {
+  const A = P.analizza(piano([giorno({ cena: { alimenti: [{ nome: 'Fusi di pollo', grammi: 200 }, { nome: 'Merluzzo', grammi: 150 }, { nome: 'Sale fino', grammi: 2 }] } })],
+    { alimenti_nuovi: [nuovo('Fusi di pollo'), nuovo('Merluzzo', { reparto: 'Altro' }), nuovo('Sale fino')] }), { alimenti: anagReparti() });
+  assert.deepStrictEqual(A.errori, []);
+  const C = P.costruisci(A, {}, { alimenti: anagReparti() });
+  const rep = Object.fromEntries(Object.values(C.alimentiNuovi).map((r) => [r.nome, r.reparto]));
+  assert.deepStrictEqual(rep, { 'Fusi di pollo': 'Carne', 'Merluzzo': 'Altro', 'Sale fino': 'Altro' });
+});
+
 console.log('\n' + ok + ' prove riuscite, ' + ko + ' fallite');
 process.exit(ko ? 1 : 0);

@@ -1424,7 +1424,7 @@ function riepilogo(I) {
       return h('div', { class: 'nv' }, vis, h('div', { class: 'nv__t' },
         h('b', { text: n.nome }),
         h('small', { text: gia ? 'Già in anagrafica come «' + nomeDi(idEs) + '»' + (n.esito.tipo === 'codice' ? ' (stesso codice a barre)' : '') + ': completo solo quello che manca.' : 'Per 100 g: ' + testoMacro(v, ', ') }),
-        gia ? null : h('small', { text: 'Porzione ' + fmt0(n.porzione_g) + ' g' + (n.confezione_g ? ' · confezione ' + fmt0(n.confezione_g) + ' g' : '') + ' · ' + (n.reparto || 'Altro') + (n.codice ? ' · codice ' + n.codice : '') }),
+        gia ? null : h('small', { text: 'Porzione ' + fmt0(n.porzione_g) + ' g' + (n.confezione_g ? ' · confezione ' + fmt0(n.confezione_g) + ' g' : '') + ' · ' + (n.reparto || n.repartoProposto || 'Altro') + (n.codice ? ' · codice ' + n.codice : '') }),
         n.foto ? h('small', { text: STATO_FOTO[(I.foto[n.foto] || {}).stato] || '' }) : null));
     })));
   }
@@ -2376,6 +2376,16 @@ function openAlimento(id, opts) {
     const rr = opts.riga && db.spesa && db.spesa.righe[opts.riga];
     const rigaBox = isObj(rr) ? (() => { const v = P.vistaRiga(rr, ANAG); return h('div', { class: 'card spinfo' }, h('p', { class: 'spinfo__t', text: v.titolo }), v.sotto ? h('p', { class: 'spinfo__s', text: v.sotto }) : null, rr.fatta ? h('p', { class: 'spinfo__s', text: 'Già preso' }) : null); })() : null;
     const rep = h('select', { class: 'field', 'aria-label': 'Reparto' }, P.repartiInUso().map((r) => h('option', { value: r, selected: P.repartoDi(bozza.reparto) === r ? true : null }, r)));
+    /* per un alimento nuovo il reparto si propone dal nome, e segue il nome mentre lo scrivi finché non lo scegli tu */
+    const repNota = h('p', { class: 'hint', text: 'I reparti si cambiano in Alimenti → Reparti.' });
+    if (nuovo) {
+      let repScelto = false;
+      const proponi = () => { if (!repScelto) rep.value = P.proponiReparto(nome.value, ANAG); };
+      rep.addEventListener('change', () => { repScelto = true; repNota.textContent = 'I reparti si cambiano in Alimenti → Reparti.'; });
+      nome.addEventListener('input', proponi);
+      proponi();
+      repNota.textContent = 'Proposto in base al nome: puoi sceglierne un altro. I reparti si cambiano in Alimenti → Reparti.';
+    }
     const usi = nuovo ? 0 : usatoIn(id);
     const info = nuovo ? 'Scrivi i valori della tabella nutrizionale, oppure leggili dall’etichetta.'
       : (bozza.fonte === 'importazione' ? 'Arrivato con un piano importato. ' : bozza.fonte === 'manuale' ? 'Creato a mano. ' : '') + (usi ? 'Usato in ' + (usi === 1 ? '1 pasto' : usi + ' pasti') + '.' : 'Non ancora usato.')
@@ -2461,8 +2471,7 @@ function openAlimento(id, opts) {
       h('p', { class: 'sub', text: 'Unità di misura' }), unitaBox,
       valoriTit, valoriBox,
       h('p', { class: 'sub', text: 'Porzione e confezione' }), porzBox,
-      h('p', { class: 'sub', text: 'Reparto' }), rep,
-      h('p', { class: 'hint', text: 'I reparti si cambiano in Alimenti → Reparti.' }),
+      h('p', { class: 'sub', text: 'Reparto' }), rep, repNota,
       !nuovo && typeof bozza.foto === 'string' && /^https:\/\//.test(bozza.foto) && !db.foto[id] ? h('p', { class: 'hint' }, 'Foto da: ', h('a', { href: bozza.foto, target: '_blank', rel: 'noopener noreferrer', text: bozza.foto.length > 60 ? bozza.foto.slice(0, 57) + '…' : bozza.foto })) : null,
       esito);
     /* ogni cosa scritta nella scheda la rende «da salvare» */
