@@ -97,9 +97,57 @@ function avviso(msg, azione) {
   if (Date.now() < erroreFinoA) return;
   const a = $('#avviso');
   riempi(a, h('span', { text: msg }), azione ? h('button', { type: 'button', class: 'textbtn avviso__az', 'data-k': 'avviso-azione', onclick: () => { clearTimeout(timerAvviso); a.hidden = true; azione.fn(); } }, azione.etichetta) : null);
+  a.style.transition = ''; a.style.transform = ''; a.style.opacity = '';
   a.hidden = false;
-  clearTimeout(timerAvviso); timerAvviso = setTimeout(() => { a.hidden = true; }, azione ? 6000 : 5000);
+  durataAvviso = azione ? 6000 : 5000;
+  clearTimeout(timerAvviso); timerAvviso = setTimeout(() => { a.hidden = true; }, durataAvviso);
 }
+let durataAvviso = 5000;
+/* l'avviso si chiude anche trascinandolo verso l'alto, come le notifiche dell'iPhone: segue il dito; oltre metà della sua
+   altezza, o con un colpo veloce, sparisce (l'azione resta fatta), altrimenti torna al suo posto. Un tocco senza
+   movimento resta un tocco: «Annulla» funziona come prima */
+(function () {
+  const a = document.getElementById('avviso'); if (!a) return;
+  const sposta = (dy, anima) => {
+    a.style.transition = anima ? 'transform .25s cubic-bezier(.2,.9,.3,1), opacity .25s' : 'none';
+    a.style.transform = dy ? 'translateX(-50%) translateY(' + dy + 'px)' : '';
+  };
+  let trascinato = false;
+  a.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== undefined && ev.button !== 0) return;
+    const y0 = ev.clientY; const x0 = ev.clientX; const t0 = performance.now(); let dy = 0; let attivo = false;
+    trascinato = false;
+    const via = () => { window.removeEventListener('pointermove', muovi); window.removeEventListener('pointerup', su); window.removeEventListener('pointercancel', annulla); };
+    function muovi(e) {
+      const d = e.clientY - y0;
+      if (!attivo) {
+        if (Math.abs(d) < 8 && Math.abs(e.clientX - x0) < 8) return;
+        attivo = true; trascinato = true; clearTimeout(timerAvviso);
+      }
+      /* verso l'alto segue il dito; verso il basso fa un po' di resistenza */
+      dy = d < 0 ? d : d / 4;
+      sposta(dy, false);
+      a.style.opacity = d < 0 ? String(Math.max(0.3, 1 + d / (a.offsetHeight * 2 || 1))) : '';
+    }
+    function torna() {
+      sposta(0, !riduciMovimento()); a.style.opacity = '';
+      clearTimeout(timerAvviso); timerAvviso = setTimeout(() => { a.hidden = true; }, durataAvviso);
+    }
+    function su() {
+      via(); if (!attivo) return;
+      const vel = -dy / Math.max(1, performance.now() - t0);
+      if (-dy > a.offsetHeight / 2 || (vel > 0.5 && -dy > 20)) {
+        if (riduciMovimento()) { a.hidden = true; return; }
+        sposta(-(a.offsetHeight + a.getBoundingClientRect().top + 20), true); a.style.opacity = '0';
+        setTimeout(() => { a.hidden = true; }, 260);
+      } else torna();
+    }
+    function annulla() { via(); if (attivo) torna(); }
+    window.addEventListener('pointermove', muovi); window.addEventListener('pointerup', su); window.addEventListener('pointercancel', annulla);
+  });
+  /* dopo un trascinamento il dito che si alza non deve premere «Annulla» */
+  a.addEventListener('click', (ev) => { if (trascinato) { trascinato = false; ev.stopPropagation(); ev.preventDefault(); } }, true);
+})();
 /* il nome del macro, sempre scritto, con il suo colore accanto */
 const macroTag = (m, text) => h('span', { class: 'mt', style: '--mc:' + m.col }, h('i', { 'aria-hidden': 'true' }), text || m.name);
 
