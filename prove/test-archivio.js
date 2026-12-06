@@ -85,6 +85,24 @@ const G = 'giornate/2026-11.json';
     const c = []; A.unisci(b, l, r, regole(G), [], c);
     assert.deepStrictEqual(c.map((x) => x.path.slice(4).join('.')).sort(), ['alternative.v1', 'stima']);
   });
+  await prova('ricette nei pasti: modifiche diverse sui due telefoni si uniscono, gli alimenti restano voci intere', () => {
+    const b = file(giorno({}, {})); const cb = b.giornate['2026-11-14'].pasti.cena = { nome: 'Cena', ora: '20:00', mangiato: false };
+    cb.ricette = { r0: { nome: 'Burrito', passaggi: ['Scalda', 'Farcisci'] } };
+    cb.alimenti = { i0: { cibo: 'piadina', g: 60, ricetta: 'r0' }, i1: { cibo: 'pollo', g: 130, ricetta: 'r0' }, i2: { cibo: 'mela', g: 150 } };
+    const l = clona(b); const r = clona(b); const cl = l.giornate['2026-11-14'].pasti.cena; const cr = r.giornate['2026-11-14'].pasti.cena;
+    cl.ricette.r0.aperta = true; cl.alimenti.i2.ricetta = 'r0'; /* telefono: apre la ricetta e ci sposta la mela */
+    cr.ricette.r0.nome = 'Burrito di pollo'; cr.ricette.r0.passaggi = ['Scalda', 'Cuoci', 'Farcisci']; cr.alimenti.i1.g = 150; /* iPad: rinomina, un passaggio, più pollo */
+    let c = []; const m = A.unisci(b, l, r, regole(G), [], c);
+    const cm = m.giornate['2026-11-14'].pasti.cena;
+    assert.strictEqual(c.length, 0);
+    assert.deepStrictEqual(cm.ricette.r0, { nome: 'Burrito di pollo', passaggi: ['Scalda', 'Cuoci', 'Farcisci'], aperta: true });
+    assert.deepStrictEqual(cm.alimenti.i2, { cibo: 'mela', g: 150, ricetta: 'r0' }); assert.strictEqual(cm.alimenti.i1.g, 150);
+    /* lo stesso alimento spostato da un lato e cambiato dall'altro: conflitto, come per ogni voce, mai un ibrido */
+    const l2 = clona(b); const r2 = clona(b);
+    delete l2.giornate['2026-11-14'].pasti.cena.alimenti.i0.ricetta; r2.giornate['2026-11-14'].pasti.cena.alimenti.i0.g = 80;
+    c = []; A.unisci(b, l2, r2, regole(G), [], c);
+    assert.deepStrictEqual(c.map((x) => x.path.slice(4).join('.')), ['alimenti.i0']);
+  });
   await prova('spunte della spesa: mai conflitti', () => {
     const c = []; const m = A.unisci({ riso: false }, { riso: true }, { riso: true, pollo: true }, null, [], c);
     assert.strictEqual(c.length, 0); assert.deepStrictEqual(m, { riso: true, pollo: true });
