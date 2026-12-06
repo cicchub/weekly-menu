@@ -133,8 +133,11 @@ let durataAvviso = 5000;
       sposta(0, !riduciMovimento()); a.style.opacity = '';
       clearTimeout(timerAvviso); timerAvviso = setTimeout(() => { a.hidden = true; }, durataAvviso);
     }
+    /* il clic che il browser manda subito dopo l'ultimo movimento si ignora; poi i tocchi tornano a valere (anche con VoiceOver) */
+    const fineTrascinamento = () => setTimeout(() => { trascinato = false; }, 0);
     function su() {
       via(); if (!attivo) return;
+      fineTrascinamento();
       const vel = -dy / Math.max(1, performance.now() - t0);
       if (-dy > a.offsetHeight / 2 || (vel > 0.5 && -dy > 20)) {
         if (riduciMovimento()) { a.hidden = true; return; }
@@ -142,7 +145,7 @@ let durataAvviso = 5000;
         setTimeout(() => { a.hidden = true; }, 260);
       } else torna();
     }
-    function annulla() { via(); if (attivo) torna(); }
+    function annulla() { via(); if (attivo) { fineTrascinamento(); torna(); } }
     window.addEventListener('pointermove', muovi); window.addEventListener('pointerup', su); window.addEventListener('pointercancel', annulla);
   });
   /* dopo un trascinamento il dito che si alza non deve premere «Annulla» */
