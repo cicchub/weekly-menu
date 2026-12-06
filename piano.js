@@ -889,8 +889,8 @@ function leggiEtichetta(testo, dubbi) {
   return { valori: v, incerti: MACRO.filter((k) => incerti.has(k)), per, trovati, riuscita: trovati >= 3 };
 }
 
-/* ---------- lista della spesa: le righe spuntate si cancellano da sole dopo 48 ore ---------- */
-const DURATA_SPUNTA = 48 * 3600 * 1000;
+/* ---------- lista della spesa: le righe spuntate si cancellano da sole un'ora dopo la spunta ---------- */
+const DURATA_SPUNTA = 3600 * 1000;
 function pulisciSpesa(spesa, adesso) {
   const s = migraSpesa(spesa); let cambiato = false; const via = [];
   for (const [id, r] of Object.entries(s.righe)) {
@@ -1200,7 +1200,7 @@ function consigli(day, ctx) {
 
 /* quello che usano l'app e le prove */
 const Piano = {
-  MACRO, NOMI_MACRO, PASTI, ID_PASTI, REPARTI, BANCO, VICINO, OBIETTIVI_INIZIALI,
+  MACRO, NOMI_MACRO, DURATA_SPUNTA, PASTI, ID_PASTI, REPARTI, BANCO, VICINO, OBIETTIVI_INIZIALI,
   chiaveNome, idDaNome, dateTra, quantita,
   MARCHE, marcheNote, proponiNome, valori, zero, perGrammi, vociDi, alimentoVoce, valoriUguali, bloccaValori, sbloccaPasto, totaleVoci, totalePasto, totaleGiorno, intervalliDi, vicinoDi, valuta, lontani, descriviStato, migraObiettivi,
   giornoVuoto, regoleUnione, haContenuto, sostituisci, estrai, analizza, stato, costruisci, calcolaPreparazioni,

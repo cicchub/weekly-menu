@@ -617,7 +617,7 @@ function render() {
   if (v !== 'oggi') state.indietro = null;
   document.querySelectorAll('.dock a').forEach((a) => { if (a.dataset.tab === voce) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   muoviPillola(DOCK.indexOf(voce), vistaPrima !== null && vistaPrima !== v);
-  /* le righe spuntate da 48 ore si cancellano all'apertura e a ogni cambio di pagina */
+  /* le righe spuntate da un'ora si cancellano all'apertura, a ogni cambio di pagina e ogni minuto (controllaSpunte) */
   if (vistaPrima !== v) pulisciSpesaOra();
   vistaPrima = v;
   /* tengo posizione e fuoco: ridisegnare non deve far saltare lo schermo */
@@ -1667,7 +1667,15 @@ function pulisciSpesaOra() {
   if (!db.spesa) return;
   const r = P.pulisciSpesa(db.spesa, Date.now());
   if (!r.cambiato) return;
-  db.spesa = r.spesa; salvaSpesa(r.tolte.length ? (r.tolte.length === 1 ? 'spesa: tolta una riga spuntata da due giorni' : 'spesa: tolte ' + r.tolte.length + ' righe spuntate da due giorni') : 'spesa: ora delle spunte');
+  db.spesa = r.spesa; salvaSpesa(r.tolte.length ? (r.tolte.length === 1 ? 'spesa: tolta una riga spuntata da un’ora' : 'spesa: tolte ' + r.tolte.length + ' righe spuntate da un’ora') : 'spesa: ora delle spunte');
+  return r.tolte.length > 0;
+}
+/* ogni minuto, con l'app aperta: le righe spuntate da un'ora spariscono anche senza cambiare pagina. Non mentre stai
+   facendo qualcosa (un pannello aperto, un campo in scrittura, un trascinamento, la selezione, una riga aperta):
+   il ridisegno lo interromperebbe. Ci riprovo al minuto dopo */
+function controllaSpunte() {
+  if (document.visibilityState !== 'visible' || sheetAperto || spesaSelezione || rigaAperta || !arch.libero()) return;
+  if (pulisciSpesaOra() && vistaPrima === 'spesa') render();
 }
 /* FLIP: le righe che cambiano posto dopo un ridisegno scivolano dalla posizione di prima */
 function posizioniRighe() { const m = new Map(); document.querySelectorAll('.spesa [data-riga]').forEach((e) => m.set(e.dataset.riga, e.getBoundingClientRect().top)); return m; }
@@ -1715,7 +1723,7 @@ function viewSpesa() {
       h('button', { type: 'button', class: 'textbtn textbtn--danger', 'data-k': 'sel-elimina', disabled: n ? null : true, onclick: () => confermaElimina([...spesaSelezione]) }, 'Elimina' + (n ? ' (' + n + ')' : ''))));
   } else if (righe.length) {
     gesti(lista);
-    aggiungi(out, h('p', { class: 'hint', text: 'Tocca un alimento per aprirlo, una riga tua per cambiarne il testo; tieni premuto un alimento per cambiare il testo della riga. Trascina una riga con la maniglia per spostarla, anche in un altro reparto, pure se è vuoto; l’ordine dei reparti si cambia in Alimenti → Reparti. Fai scorrere una riga verso sinistra per eliminarla. Le righe spuntate scendono in fondo e si cancellano da sole due giorni dopo.' }));
+    aggiungi(out, h('p', { class: 'hint', text: 'Tocca un alimento per aprirlo, una riga tua per cambiarne il testo; tieni premuto un alimento per cambiare il testo della riga. Trascina una riga con la maniglia per spostarla, anche in un altro reparto, pure se è vuoto; l’ordine dei reparti si cambia in Alimenti → Reparti. Fai scorrere una riga verso sinistra per eliminarla. Le righe spuntate scendono in fondo e si cancellano da sole un’ora dopo.' }));
     if (ultimo) aggiungi(out, h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pill pill--plain', onclick: () => { rigeneraSpesa(ultimo.dal, ultimo.al); avviso('Righe dal piano rigenerate. Le tue sono rimaste, e l’ordine pure.'); render(); } }, icon('refresh-cw'), 'Rigenera dal piano')),
       h('p', { class: 'lead', text: 'Le righe con i pasti sotto vengono dal piano dal ' + dayMonth(ultimo.dal) + ' al ' + dayMonth(ultimo.al) + ': totale della settimana, senza pasti liberi, alternative e pasti già mangiati. Rigenerando cambiano solo quelle; quelle che hai eliminato tornano solo con un piano nuovo.' }));
   }
@@ -2763,7 +2771,7 @@ window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); }
 /* quando l'app va in secondo piano provo a inviare subito; quando torna, controllo GitHub */
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { salvaInSospeso(); arch.adesso(); }
-  else { controllaGiorno(); arch.adesso(); }
+  else { controllaGiorno(); controllaSpunte(); arch.adesso(); }
 });
 window.addEventListener('pagehide', () => { salvaInSospeso(); arch.adesso(); });
 /* iPhone: chiusa la tastiera, la pagina a volte resta spostata e il dock sembra più in alto. La riallineo */
@@ -2792,4 +2800,5 @@ render();
 if (!memoriaVera) avvisoErrore('Il telefono non lascia salvare l’app (memoria piena o dati dei siti bloccati): quello che scrivi resta solo finché l’app è aperta.');
 arch.adesso();
 setInterval(controllaGiorno, 60000); /* se l'app resta aperta a mezzanotte, «Oggi» passa al giorno nuovo */
+setInterval(controllaSpunte, 60000);
 })();

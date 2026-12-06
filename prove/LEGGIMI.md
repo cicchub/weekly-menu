@@ -24,7 +24,7 @@ Alla fine ogni file scrive quante prove sono riuscite e quante fallite; se una f
 - gli obiettivi a intervalli e lo stato di ogni valore (in obiettivo, vicino, lontano), con il passaggio dagli obiettivi di prima;
 - i consigli, compreso lo shake proteico;
 - la lista della spesa: quantità e confezioni, pasti in cui si mangia («e altri N»), reparti modificabili e ordine
-  ricordato, righe cancellate e «Annulla», righe spuntate che si cancellano dopo 48 ore;
+  ricordato, righe cancellate e «Annulla», righe spuntate che si cancellano un’ora dopo la spunta;
 - le modifiche non retroattive: i pasti mangiati e i giorni passati tengono i valori di allora;
 - le unità di misura (grammi, millilitri, pezzi), la ricerca tollerante e la lettura del testo dell'etichetta;
 - la regola dei nomi «Nome alimento (Marca)».

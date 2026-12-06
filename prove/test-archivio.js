@@ -290,9 +290,12 @@ const G = 'giornate/2026-11.json';
     await sleep(60); b.arch.occupato(true); /* il pannello si apre mentre sta scaricando */
     await p; f.ctl.ritardo = 0;
     assert.strictEqual(gB().a0.g, 410, 'niente scritto mentre il pannello è aperto');
+    assert.strictEqual(b.arch.libero(), false);
     b.arch.occupato(true, 'campo'); b.arch.occupato(false); /* il pannello si chiude, ma un campo è ancora in scrittura */
+    assert.strictEqual(b.arch.libero(), false, 'il campo tiene ancora ferma la sincronizzazione');
     await sleep(50); assert.strictEqual(gB().a0.g, 410);
     b.arch.occupato(false, 'campo');
+    assert.strictEqual(b.arch.libero(), true);
     for (let i = 0; i < 50 && gB().a0.g !== 420; i++) await sleep(20);
     assert.strictEqual(gB().a0.g, 420);
   });

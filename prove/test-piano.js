@@ -605,7 +605,8 @@ prova('le marche dell’elenco vincono su quelle imparate dalle parentesi', () =
 });
 
 console.log('Spesa: righe spuntate');
-prova('le righe spuntate scendono in fondo e si cancellano 48 ore dopo la spunta', () => {
+prova('le righe spuntate scendono in fondo e si cancellano un’ora dopo la spunta', () => {
+  assert.strictEqual(P.DURATA_SPUNTA, 3600e3);
   const an = anagSpesa();
   let s = P.aggiornaSpesa({ schema: 4, righe: {} }, righeDi(['mela', 'banana', 'riso'], an), '2026-11-23', true);
   const idMela = Object.keys(s.righe).find((id) => s.righe[id].cibo === 'mela');
@@ -613,11 +614,11 @@ prova('le righe spuntate scendono in fondo e si cancellano 48 ore dopo la spunta
   assert.deepStrictEqual(vista(s, an)[0], 'Frutta e verdura: Banana, Mela');
   const t0 = Date.parse('2026-11-28T10:00:00Z');
   let r = P.pulisciSpesa(s, t0); assert.strictEqual(r.cambiato, true); assert.strictEqual(r.spesa.righe[idMela].fatta_il, '2026-11-28T10:00:00.000Z');
-  r = P.pulisciSpesa(r.spesa, t0 + 47 * 3600e3); assert.strictEqual(r.tolte.length, 0); assert.strictEqual(r.cambiato, false);
+  r = P.pulisciSpesa(r.spesa, t0 + 59 * 60e3); assert.strictEqual(r.tolte.length, 0); assert.strictEqual(r.cambiato, false);
   /* la spunta tolta prima: la riga resta */
   const s2 = clona(r.spesa); s2.righe[idMela].fatta = false;
-  const r2 = P.pulisciSpesa(s2, t0 + 49 * 3600e3); assert.strictEqual(r2.tolte.length, 0); assert.ok(!('fatta_il' in r2.spesa.righe[idMela]));
-  r = P.pulisciSpesa(r.spesa, t0 + 48 * 3600e3); assert.strictEqual(r.tolte.length, 1); assert.ok(!(idMela in r.spesa.righe));
+  const r2 = P.pulisciSpesa(s2, t0 + 2 * 3600e3); assert.strictEqual(r2.tolte.length, 0); assert.ok(!('fatta_il' in r2.spesa.righe[idMela]));
+  r = P.pulisciSpesa(r.spesa, t0 + 3600e3); assert.strictEqual(r.tolte.length, 1); assert.ok(!(idMela in r.spesa.righe));
   /* e rigenerando non torna, finché non arriva un piano nuovo */
   const s3 = P.aggiornaSpesa(r.spesa, righeDi(['mela', 'banana', 'riso'], an), '2026-11-23');
   assert.deepStrictEqual(vista(s3, an)[0], 'Frutta e verdura: Banana');
