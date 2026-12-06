@@ -36,7 +36,9 @@ rifiutato, troppe richieste, ripristino da copia, repository vuoto, file rovinat
 aggiornare, numero di chiamate a GitHub, dati arrivati mentre un pannello è aperto, rete che si blocca a metà risposta,
 GitHub giù, telefono senza connessione, memoria piena prima di una scelta, file cancellato su GitHub.
 
-`test-testi.js` controlla che nel codice non ci siano emoji e che ogni icona usata sia presente in `icone.js`.
+`test-testi.js` controlla che nel codice non ci siano emoji, che ogni icona usata sia presente in `icone.js` e che i macro
+compaiano sempre nell'ordine delle etichette (calorie, grassi, carboidrati, fibre, proteine) nel codice, nei documenti e
+nelle prove.
 
 ## Prova nel browser
 
