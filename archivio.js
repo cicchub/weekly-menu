@@ -122,7 +122,7 @@ const LEGGIMI = '# Dati di Weekly Menu\n\n'
   + 'Il piano della settimana si prepara fuori dall’app e si importa seguendo `FORMATO.md` del repository `weekly-menu`.\n\n'
   + '- `alimenti.json`: l’anagrafica. `reparti` è l’elenco dei reparti del supermercato, nell’ordine della lista della spesa;\n'
   + '  i nomi sono «Nome alimento (Marca)»; `nomi_precedenti` sono i nomi di prima di una revisione;\n'
-  + '  «Altro» c’è sempre. Per ogni alimento: `nome`, valori `per_100g` (kcal, proteine, carboidrati, grassi, fibre, in grammi),\n'
+  + '  «Altro» c’è sempre. Per ogni alimento: `nome`, valori `per_100g` (kcal, grassi, carboidrati, fibre, proteine, in grammi),\n'
   + '  `porzione_g`, `confezione_g`, `reparto` (uno di `reparti`), `unita` (facoltativa: "ml", oppure un oggetto con `singolare`,\n'
   + '  `plurale` e `peso_g` per gli alimenti a pezzi), `codice_a_barre`, `fonte` e il link `foto`. Nel piano usa i nomi esattamente come qui.\n'
   + '- `obiettivi.json`: per tipo di giornata (per esempio `riposo` e `palestra`) calorie e macro come intervalli `min`–`max`.\n'
@@ -130,7 +130,7 @@ const LEGGIMI = '# Dati di Weekly Menu\n\n'
   + '- `giornate/AAAA-MM.json`: le giornate del mese, con tipo, serata impegnata, pasti, alternative e pasti già mangiati.\n'
   + '  Una voce di pasto con `per_100g` tiene i valori di quando è stata mangiata: la scheda dell’alimento è cambiata dopo, e i totali di allora non cambiano.\n'
   + '- `settimane/AAAA-MM-GG.json`: un file per ogni piano importato, con le sessioni di preparazione.\n'
-  + '- `spesa.json`: le righe della lista della spesa (`fatta_il` è quando una riga è stata spuntata: dopo 48 ore si cancella;\n'
+  + '- `spesa.json`: le righe della lista della spesa (`fatta_il` è quando una riga è stata spuntata: dopo un’ora si cancella;\n'
   + '  nelle righe dal piano `g` sono i grammi da comprare e `pasti` i pasti in cui si mangia, con data e nome del pasto)\n'
   + '  e il posto ricordato di ogni voce nella sua sezione (`posti`). Le sezioni sono i reparti di `alimenti.json`.\n'
   + '- `foto/<alimento>.json`: la miniatura della foto di un alimento.\n\n'
@@ -579,6 +579,7 @@ function crea(o) {
     config: () => { const c = cfg(); return { repo: c.repo, dispositivo: c.dispositivo, scadenza: c.scadenza, collegato: !!token() }; },
     impostaConfig, haToken: () => !!token(), verifica, collega, scollega,
     adesso,
+    libero: () => !occupato(), /* nessun pannello, campo o trascinamento in corso */
     occupato: (b, chi) => { if (b) occupanti.add(chi || 'pannello'); else occupanti.delete(chi || 'pannello'); if (!occupato() && inAttesa) { inAttesa = false; adesso(); } },
     stato, conflitti, risolvi, scegli,
     creaCopia, copiaAuto: () => getJ('copia-auto', null), copiaDiSicurezza: salvaCopiaAuto, controllaCopia, ripristina,

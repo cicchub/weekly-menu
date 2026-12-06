@@ -2,7 +2,7 @@
    Fa aprire l'app anche senza rete. Prima prova la rete (con un limite di tempo), così arriva sempre
    l'ultima versione; se la rete non risponde, usa la copia salvata. Le chiamate a GitHub non passano da qui.
    A ogni pubblicazione cambia VERSIONE, così le copie vecchie vengono buttate. */
-const VERSIONE = 'weekly-menu-2026-11-29a';
+const VERSIONE = 'weekly-menu-2026-12-06a';
 /* i file del lettore dell'etichetta (cartella ocr) sono grandi e cambiano solo con la versione di Tesseract:
    stanno in una cache a parte, che resta tra una pubblicazione e l'altra */
 const OCR = 'weekly-menu-ocr-7.0.0';

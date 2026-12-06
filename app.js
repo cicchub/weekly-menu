@@ -8,10 +8,10 @@ const P = window.Piano;
 /* ---------- costanti ---------- */
 const MACROS = [
   { key: 'kcal', name: 'Calorie', short: 'kcal', unit: ' kcal', col: 'var(--m-kcal)' },
-  { key: 'proteine', name: 'Proteine', short: 'Prot.', unit: ' g', col: 'var(--m-p)' },
-  { key: 'carboidrati', name: 'Carboidrati', short: 'Carb.', unit: ' g', col: 'var(--m-c)' },
   { key: 'grassi', name: 'Grassi', short: 'Grassi', unit: ' g', col: 'var(--m-g)' },
+  { key: 'carboidrati', name: 'Carboidrati', short: 'Carb.', unit: ' g', col: 'var(--m-c)' },
   { key: 'fibre', name: 'Fibre', short: 'Fibre', unit: ' g', col: 'var(--m-f)' },
+  { key: 'proteine', name: 'Proteine', short: 'Prot.', unit: ' g', col: 'var(--m-p)' },
 ];
 const MK = Object.fromEntries(MACROS.map((m) => [m.key, m]));
 const ICO_PASTO = { colazione: 'coffee', spuntino_mattina: 'apple', pranzo: 'utensils', spuntino_pomeriggio: 'apple', cena: 'moon' };
@@ -97,10 +97,63 @@ function avviso(msg, azione) {
   if (Date.now() < erroreFinoA) return;
   const a = $('#avviso');
   riempi(a, h('span', { text: msg }), azione ? h('button', { type: 'button', class: 'textbtn avviso__az', 'data-k': 'avviso-azione', onclick: () => { clearTimeout(timerAvviso); a.hidden = true; azione.fn(); } }, azione.etichetta) : null);
+  a.style.transition = ''; a.style.transform = ''; a.style.opacity = '';
   a.hidden = false;
-  clearTimeout(timerAvviso); timerAvviso = setTimeout(() => { a.hidden = true; }, azione ? 6000 : 5000);
+  durataAvviso = azione ? 6000 : 5000;
+  clearTimeout(timerAvviso); timerAvviso = setTimeout(() => { a.hidden = true; }, durataAvviso);
 }
+let durataAvviso = 5000;
+/* l'avviso si chiude anche trascinandolo verso l'alto, come le notifiche dell'iPhone: segue il dito; oltre metà della sua
+   altezza, o con un colpo veloce, sparisce (l'azione resta fatta), altrimenti torna al suo posto. Un tocco senza
+   movimento resta un tocco: «Annulla» funziona come prima */
+(function () {
+  const a = document.getElementById('avviso'); if (!a) return;
+  const sposta = (dy, anima) => {
+    a.style.transition = anima ? 'transform .25s cubic-bezier(.2,.9,.3,1), opacity .25s' : 'none';
+    a.style.transform = dy ? 'translateX(-50%) translateY(' + dy + 'px)' : '';
+  };
+  let trascinato = false;
+  a.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== undefined && ev.button !== 0) return;
+    const y0 = ev.clientY; const x0 = ev.clientX; const t0 = performance.now(); let dy = 0; let attivo = false;
+    trascinato = false;
+    const via = () => { window.removeEventListener('pointermove', muovi); window.removeEventListener('pointerup', su); window.removeEventListener('pointercancel', annulla); };
+    function muovi(e) {
+      const d = e.clientY - y0;
+      if (!attivo) {
+        if (Math.abs(d) < 8 && Math.abs(e.clientX - x0) < 8) return;
+        attivo = true; trascinato = true; clearTimeout(timerAvviso);
+      }
+      /* verso l'alto segue il dito; verso il basso fa un po' di resistenza */
+      dy = d < 0 ? d : d / 4;
+      sposta(dy, false);
+      a.style.opacity = d < 0 ? String(Math.max(0.3, 1 + d / (a.offsetHeight * 2 || 1))) : '';
+    }
+    function torna() {
+      sposta(0, !riduciMovimento()); a.style.opacity = '';
+      clearTimeout(timerAvviso); timerAvviso = setTimeout(() => { a.hidden = true; }, durataAvviso);
+    }
+    /* il clic che il browser manda subito dopo l'ultimo movimento si ignora; poi i tocchi tornano a valere (anche con VoiceOver) */
+    const fineTrascinamento = () => setTimeout(() => { trascinato = false; }, 0);
+    function su() {
+      via(); if (!attivo) return;
+      fineTrascinamento();
+      const vel = -dy / Math.max(1, performance.now() - t0);
+      if (-dy > a.offsetHeight / 2 || (vel > 0.5 && -dy > 20)) {
+        if (riduciMovimento()) { a.hidden = true; return; }
+        sposta(-(a.offsetHeight + a.getBoundingClientRect().top + 20), true); a.style.opacity = '0';
+        setTimeout(() => { a.hidden = true; }, 260);
+      } else torna();
+    }
+    function annulla() { via(); if (attivo) { fineTrascinamento(); torna(); } }
+    window.addEventListener('pointermove', muovi); window.addEventListener('pointerup', su); window.addEventListener('pointercancel', annulla);
+  });
+  /* dopo un trascinamento il dito che si alza non deve premere «Annulla» */
+  a.addEventListener('click', (ev) => { if (trascinato) { trascinato = false; ev.stopPropagation(); ev.preventDefault(); } }, true);
+})();
 /* il nome del macro, sempre scritto, con il suo colore accanto */
+/* i valori per 100 g in una riga, nell'ordine di MACROS: «120 kcal, grassi 2 g, carboidrati 14 g…»; senza = chiavi da lasciare fuori */
+const testoMacro = (v, sep, senza) => MACROS.filter((x) => !(senza || []).includes(x.key)).map((x) => (x.key === 'kcal' ? fmt0(v.kcal) + ' kcal' : lc(x.name) + ' ' + fmt1(v[x.key]) + ' g')).join(sep);
 const macroTag = (m, text) => h('span', { class: 'mt', style: '--mc:' + m.col }, h('i', { 'aria-hidden': 'true' }), text || m.name);
 
 /* ---------- date (sempre locali, mai in UTC) ---------- */
@@ -567,7 +620,7 @@ function render() {
   if (v !== 'oggi') state.indietro = null;
   document.querySelectorAll('.dock a').forEach((a) => { if (a.dataset.tab === voce) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   muoviPillola(DOCK.indexOf(voce), vistaPrima !== null && vistaPrima !== v);
-  /* le righe spuntate da 48 ore si cancellano all'apertura e a ogni cambio di pagina */
+  /* le righe spuntate da un'ora si cancellano all'apertura, a ogni cambio di pagina e ogni minuto (controllaSpunte) */
   if (vistaPrima !== v) pulisciSpesaOra();
   vistaPrima = v;
   /* tengo posizione e fuoco: ridisegnare non deve far saltare lo schermo */
@@ -705,7 +758,7 @@ function viewDay() {
   const track = h('div', { class: 'car__track', id: 'car' }, MACROS.map((m, i) => schedaMacro(m, st.val[i], st.pieno)));
   const dots = h('div', { class: 'dots' }, MACROS.map((m, i) => h('button', { type: 'button', class: 'dot', style: '--mc:' + m.col, 'aria-label': 'Mostra ' + m.name, 'aria-current': String(i === state.card),
     onclick: () => { track.scrollTo({ left: i * track.clientWidth, behavior: 'smooth' }); } })));
-  const car = h('section', { class: 'car', 'aria-label': 'Riepilogo della giornata: calorie, proteine, carboidrati, grassi e fibre' }, track, dots);
+  const car = h('section', { class: 'car', 'aria-label': 'Riepilogo della giornata: calorie, grassi, carboidrati, fibre e proteine' }, track, dots);
   let tScroll = null;
   track.addEventListener('scroll', () => {
     clearTimeout(tScroll);
@@ -1121,7 +1174,7 @@ function numeroField(valore, label, onChange) {
   return i;
 }
 /* il pasto: un controllo a segmenti sceglie il valore; per ogni alimento quel valore, e il totale del pasto */
-const SEG_PASTO = { kcal: 'Kcal', proteine: 'Prot.', carboidrati: 'Carb.', grassi: 'Grassi', fibre: 'Fibre' };
+const SEG_PASTO = { kcal: 'Kcal', grassi: 'Grassi', carboidrati: 'Carb.', fibre: 'Fibre', proteine: 'Prot.' };
 function segMacro(scelto, onPick) {
   return h('div', { class: 'seg seg--macro', role: 'radiogroup', 'aria-label': 'Valore da vedere' }, MACROS.map((x) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(scelto === x.key), 'aria-label': x.name, 'data-k': 'seg-' + x.key,
     onclick: () => onPick(x.key) }, h('i', { class: 'seg__dot', style: '--mc:' + x.col, 'aria-hidden': 'true' }), SEG_PASTO[x.key])));
@@ -1257,11 +1310,13 @@ function openAdd(mealId, sostituisci) {
           setTimeout(() => { riempi(piu, icon('plus')); piu.classList.remove('piu--fatto'); piu.setAttribute('aria-label', 'Aggiungi «' + f.nome + '», ' + qt); }, 1200);
         });
         return h('div', { class: 'pick pick--add' }, thumb(id), h('span', null, f.nome, h('small', { text: 'Porzione abituale: ' + qt + ' · ' + fmt0(scale(id, porz).kcal) + ' kcal' })), piu);
-      }) : h('p', { class: 'empty empty--0', text: 'Nessun alimento trovato.' })),
-      h('div', { class: 'acts' }, h('button', { type: 'button', class: 'textbtn textbtn--sm', 'data-k': 'add-crea', onclick: () => creaENelPasto(q) }, q ? 'Crea «' + q + '»' : '+ Nuovo alimento')));
+      }) : h('p', { class: 'empty empty--0', text: 'Nessun alimento trovato.' })));
+      /* il pulsante per creare sta in alto, subito sotto la ricerca: con il testo cercato diventa «Crea «…»» */
+      riempi(creaBox, h('button', { type: 'button', class: 'textbtn textbtn--sm', 'data-k': 'add-crea', onclick: () => creaENelPasto(q) }, q ? 'Crea «' + q + '»' : '+ Nuovo alimento'));
     };
+    const creaBox = h('div', { class: 'acts acts--crea' });
     input.addEventListener('input', draw);
-    aggiungi(body, input, h('p', { class: 'hint', text: 'Tocca + per aggiungere la porzione abituale. La quantità la correggi poi nella giornata.' }), listBox);
+    aggiungi(body, input, creaBox, h('p', { class: 'hint', text: 'Tocca + per aggiungere la porzione abituale. La quantità la correggi poi nella giornata.' }), listBox);
     draw();
   }, 'modifica', { sostituisci: !!sostituisci });
 }
@@ -1371,8 +1426,8 @@ function riepilogo(I) {
       const v = n.per_100g;
       return h('div', { class: 'nv' }, vis, h('div', { class: 'nv__t' },
         h('b', { text: n.nome }),
-        h('small', { text: gia ? 'Già in anagrafica come «' + nomeDi(idEs) + '»' + (n.esito.tipo === 'codice' ? ' (stesso codice a barre)' : '') + ': completo solo quello che manca.' : 'Per 100 g: ' + fmt0(v.kcal) + ' kcal, proteine ' + fmt1(v.proteine) + ' g, carboidrati ' + fmt1(v.carboidrati) + ' g, grassi ' + fmt1(v.grassi) + ' g, fibre ' + fmt1(v.fibre) + ' g' }),
-        gia ? null : h('small', { text: 'Porzione ' + fmt0(n.porzione_g) + ' g' + (n.confezione_g ? ' · confezione ' + fmt0(n.confezione_g) + ' g' : '') + ' · ' + (n.reparto || 'Altro') + (n.codice ? ' · codice ' + n.codice : '') }),
+        h('small', { text: gia ? 'Già in anagrafica come «' + nomeDi(idEs) + '»' + (n.esito.tipo === 'codice' ? ' (stesso codice a barre)' : '') + ': completo solo quello che manca.' : 'Per 100 g: ' + testoMacro(v, ', ') }),
+        gia ? null : h('small', { text: 'Porzione ' + fmt0(n.porzione_g) + ' g' + (n.confezione_g ? ' · confezione ' + fmt0(n.confezione_g) + ' g' : '') + ' · ' + (n.reparto || n.repartoProposto || 'Altro') + (n.codice ? ' · codice ' + n.codice : '') }),
         n.foto ? h('small', { text: STATO_FOTO[(I.foto[n.foto] || {}).stato] || '' }) : null));
     })));
   }
@@ -1615,7 +1670,15 @@ function pulisciSpesaOra() {
   if (!db.spesa) return;
   const r = P.pulisciSpesa(db.spesa, Date.now());
   if (!r.cambiato) return;
-  db.spesa = r.spesa; salvaSpesa(r.tolte.length ? (r.tolte.length === 1 ? 'spesa: tolta una riga spuntata da due giorni' : 'spesa: tolte ' + r.tolte.length + ' righe spuntate da due giorni') : 'spesa: ora delle spunte');
+  db.spesa = r.spesa; salvaSpesa(r.tolte.length ? (r.tolte.length === 1 ? 'spesa: tolta una riga spuntata da un’ora' : 'spesa: tolte ' + r.tolte.length + ' righe spuntate da un’ora') : 'spesa: ora delle spunte');
+  return r.tolte.length > 0;
+}
+/* ogni minuto, con l'app aperta: le righe spuntate da un'ora spariscono anche senza cambiare pagina. Non mentre stai
+   facendo qualcosa (un pannello aperto, un campo in scrittura, un trascinamento, la selezione, una riga aperta):
+   il ridisegno lo interromperebbe. Ci riprovo al minuto dopo */
+function controllaSpunte() {
+  if (document.visibilityState !== 'visible' || sheetAperto || spesaSelezione || rigaAperta || !arch.libero()) return;
+  if (pulisciSpesaOra() && vistaPrima === 'spesa') render();
 }
 /* FLIP: le righe che cambiano posto dopo un ridisegno scivolano dalla posizione di prima */
 function posizioniRighe() { const m = new Map(); document.querySelectorAll('.spesa [data-riga]').forEach((e) => m.set(e.dataset.riga, e.getBoundingClientRect().top)); return m; }
@@ -1663,7 +1726,7 @@ function viewSpesa() {
       h('button', { type: 'button', class: 'textbtn textbtn--danger', 'data-k': 'sel-elimina', disabled: n ? null : true, onclick: () => confermaElimina([...spesaSelezione]) }, 'Elimina' + (n ? ' (' + n + ')' : ''))));
   } else if (righe.length) {
     gesti(lista);
-    aggiungi(out, h('p', { class: 'hint', text: 'Tocca un alimento per aprirlo, una riga tua per cambiarne il testo; tieni premuto un alimento per cambiare il testo della riga. Trascina una riga con la maniglia per spostarla, anche in un altro reparto, pure se è vuoto; l’ordine dei reparti si cambia in Alimenti → Reparti. Fai scorrere una riga verso sinistra per eliminarla. Le righe spuntate scendono in fondo e si cancellano da sole due giorni dopo.' }));
+    aggiungi(out, h('p', { class: 'hint', text: 'Tocca un alimento per aprirlo, una riga tua per cambiarne il testo; tieni premuto un alimento per cambiare il testo della riga. Trascina una riga con la maniglia per spostarla, anche in un altro reparto, pure se è vuoto; l’ordine dei reparti si cambia in Alimenti → Reparti. Fai scorrere una riga verso sinistra per eliminarla. Le righe spuntate scendono in fondo e si cancellano da sole un’ora dopo.' }));
     if (ultimo) aggiungi(out, h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pill pill--plain', onclick: () => { rigeneraSpesa(ultimo.dal, ultimo.al); avviso('Righe dal piano rigenerate. Le tue sono rimaste, e l’ordine pure.'); render(); } }, icon('refresh-cw'), 'Rigenera dal piano')),
       h('p', { class: 'lead', text: 'Le righe con i pasti sotto vengono dal piano dal ' + dayMonth(ultimo.dal) + ' al ' + dayMonth(ultimo.al) + ': totale della settimana, senza pasti liberi, alternative e pasti già mangiati. Rigenerando cambiano solo quelle; quelle che hai eliminato tornano solo con un piano nuovo.' }));
   }
@@ -1851,7 +1914,7 @@ function viewAlimenti() {
     riempi(lista, ...(vis.length ? vis.map((id) => {
       const v = P.valori(ANAG[id]); const ml = P.unitaDi(ANAG[id]).tipo === 'ml';
       return h('button', { type: 'button', class: 'pick alim', onclick: () => openAlimento(id) }, thumb(id),
-        h('span', null, ANAG[id].nome, h('small', { text: fmt0(v.kcal) + ' kcal · proteine ' + fmt1(v.proteine) + ' g · carboidrati ' + fmt1(v.carboidrati) + ' g · grassi ' + fmt1(v.grassi) + ' g, per 100 ' + (ml ? 'ml' : 'g') })),
+        h('span', null, ANAG[id].nome, h('small', { text: testoMacro(v, ' · ', ['fibre']) + ', per 100 ' + (ml ? 'ml' : 'g') })),
         h('span', { class: 'alim__r', text: P.repartoDi(ANAG[id].reparto) }));
     }) : [h('p', { class: 'empty empty--0', text: 'Nessun alimento trovato.' })]));
   };
@@ -2109,7 +2172,7 @@ async function leggiFotoEtichetta(file, progresso) {
     return { testo: data.text || '', dubbi };
   } finally { worker.terminate(); img.width = 0; img.height = 0; /* libera la memoria della foto grande */ }
 }
-const VALORI_LETTI = { kcal: 'calorie', proteine: 'proteine', carboidrati: 'carboidrati', grassi: 'grassi', fibre: 'fibre' };
+const VALORI_LETTI = P.NOMI_MACRO;
 
 /* il pannello dell'alimento, uguale ovunque: la foto in alto (toccandola si aggiunge o si cambia), la quantità se viene
    da un pasto, cosa comprare se viene dalla spesa, e la scheda in anagrafica, già modificabile.
@@ -2316,6 +2379,16 @@ function openAlimento(id, opts) {
     const rr = opts.riga && db.spesa && db.spesa.righe[opts.riga];
     const rigaBox = isObj(rr) ? (() => { const v = P.vistaRiga(rr, ANAG); return h('div', { class: 'card spinfo' }, h('p', { class: 'spinfo__t', text: v.titolo }), v.sotto ? h('p', { class: 'spinfo__s', text: v.sotto }) : null, rr.fatta ? h('p', { class: 'spinfo__s', text: 'Già preso' }) : null); })() : null;
     const rep = h('select', { class: 'field', 'aria-label': 'Reparto' }, P.repartiInUso().map((r) => h('option', { value: r, selected: P.repartoDi(bozza.reparto) === r ? true : null }, r)));
+    /* per un alimento nuovo il reparto si propone dal nome, e segue il nome mentre lo scrivi finché non lo scegli tu */
+    const repNota = h('p', { class: 'hint', text: 'I reparti si cambiano in Alimenti → Reparti.' });
+    if (nuovo) {
+      let repScelto = false;
+      const proponi = () => { if (!repScelto) rep.value = P.proponiReparto(nome.value, ANAG); };
+      rep.addEventListener('change', () => { repScelto = true; repNota.textContent = 'I reparti si cambiano in Alimenti → Reparti.'; });
+      nome.addEventListener('input', proponi);
+      proponi();
+      repNota.textContent = 'Proposto in base al nome: puoi sceglierne un altro. I reparti si cambiano in Alimenti → Reparti.';
+    }
     const usi = nuovo ? 0 : usatoIn(id);
     const info = nuovo ? 'Scrivi i valori della tabella nutrizionale, oppure leggili dall’etichetta.'
       : (bozza.fonte === 'importazione' ? 'Arrivato con un piano importato. ' : bozza.fonte === 'manuale' ? 'Creato a mano. ' : '') + (usi ? 'Usato in ' + (usi === 1 ? '1 pasto' : usi + ' pasti') + '.' : 'Non ancora usato.')
@@ -2401,8 +2474,7 @@ function openAlimento(id, opts) {
       h('p', { class: 'sub', text: 'Unità di misura' }), unitaBox,
       valoriTit, valoriBox,
       h('p', { class: 'sub', text: 'Porzione e confezione' }), porzBox,
-      h('p', { class: 'sub', text: 'Reparto' }), rep,
-      h('p', { class: 'hint', text: 'I reparti si cambiano in Alimenti → Reparti.' }),
+      h('p', { class: 'sub', text: 'Reparto' }), rep, repNota,
       !nuovo && typeof bozza.foto === 'string' && /^https:\/\//.test(bozza.foto) && !db.foto[id] ? h('p', { class: 'hint' }, 'Foto da: ', h('a', { href: bozza.foto, target: '_blank', rel: 'noopener noreferrer', text: bozza.foto.length > 60 ? bozza.foto.slice(0, 57) + '…' : bozza.foto })) : null,
       esito);
     /* ogni cosa scritta nella scheda la rende «da salvare» */
@@ -2711,7 +2783,7 @@ window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); }
 /* quando l'app va in secondo piano provo a inviare subito; quando torna, controllo GitHub */
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { salvaInSospeso(); arch.adesso(); }
-  else { controllaGiorno(); arch.adesso(); }
+  else { controllaGiorno(); controllaSpunte(); arch.adesso(); }
 });
 window.addEventListener('pagehide', () => { salvaInSospeso(); arch.adesso(); });
 /* iPhone: chiusa la tastiera, la pagina a volte resta spostata e il dock sembra più in alto. La riallineo */
@@ -2740,4 +2812,5 @@ render();
 if (!memoriaVera) avvisoErrore('Il telefono non lascia salvare l’app (memoria piena o dati dei siti bloccati): quello che scrivi resta solo finché l’app è aperta.');
 arch.adesso();
 setInterval(controllaGiorno, 60000); /* se l'app resta aperta a mezzanotte, «Oggi» passa al giorno nuovo */
+setInterval(controllaSpunte, 60000);
 })();

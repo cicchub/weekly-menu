@@ -184,7 +184,8 @@ main{max-width:600px;margin:0 auto;padding:4px 16px calc(120px + var(--basso-sic
 .qty{display:inline-grid;grid-template-columns:36px auto 36px;align-items:center;border-radius:9px;background:var(--fill)}
 .qty button{display:grid;place-items:center;height:40px;border:0;background:none;font-size:16px;font-weight:600}
 .qty button .i{width:16px;height:16px}
-.qty__v{min-width:56px;padding:0 2px}
+/* un'unità lunga («10 Caramelle») non schiaccia il nome dell'alimento: la quantità ha una larghezza massima e finisce con i puntini */
+.qty__v{min-width:56px;max-width:clamp(56px,18vw,160px);padding:0 2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .empty{padding:12px 12px 10px 0;border-top:.5px solid var(--line);color:var(--text2);font-size:15px}
 .meal__alt{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px 6px 0;border-top:.5px solid var(--line);color:var(--text2);font-size:15px}
 .meal__alt .pill{display:inline-flex;align-items:center;gap:6px}
@@ -217,6 +218,7 @@ main{max-width:600px;margin:0 auto;padding:4px 16px calc(120px + var(--basso-sic
 .pill--plain[aria-pressed="true"]{background:var(--tint);color:var(--tint-ink);box-shadow:inset 0 0 0 1.5px var(--accent)}
 .pill--wide{width:100%;min-height:50px;border-radius:12px}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.acts--crea{margin-top:6px}
 .acts--0{margin-top:0}
 .lead{margin-top:10px;padding:0 4px;color:var(--text2);font-size:15px}
 .lead--top{margin:0 0 10px}
@@ -423,9 +425,11 @@ select.field{padding-right:12px}
 .impact b{font-weight:600}
 .impact__g{margin-top:6px;color:var(--text2);font-size:15px}
 .stima{padding:0 16px}
-.stima__r{display:grid;grid-template-columns:minmax(0,1fr) auto 36px;align-items:center;gap:10px;min-height:56px;border-top:.5px solid var(--line);font-size:17px}
+/* nome, campo, unità: prima si stringe il campo (da 96 a 56 px), poi un'unità lunga («Caramelle») finisce con i puntini: sempre dentro la scheda */
+.stima__r{display:grid;grid-template-columns:minmax(min-content,1fr) minmax(56px,96px) max-content;align-items:center;gap:10px;min-height:56px;border-top:.5px solid var(--line);font-size:17px}
+.stima__r > .field--num{width:100%;min-width:0}
 .stima > .stima__r:first-child{border-top:0}
-.stima__r > span:last-child{color:var(--text2);font-size:15px}
+.stima__r > span:last-child{min-width:36px;max-width:30vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--text2);font-size:15px}
 .iv__r{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:8px 0;border-top:.5px solid var(--line);font-size:17px}
 .stima > .iv__r:first-child{border-top:0}
 .iv__f{display:flex;align-items:center;gap:6px;margin-left:auto;color:var(--text2);font-size:16px}
@@ -487,7 +491,7 @@ details.aiuto{margin-top:14px;padding:12px 16px;border-radius:12px;background:va
 details.aiuto summary{font-weight:600;cursor:pointer}
 details.aiuto ol{margin:8px 0 0;padding-left:20px;color:var(--text2);font-size:16px}
 details.aiuto li{margin-top:6px}
-.avviso{position:fixed;left:50%;top:calc(12px + var(--alto-sicuro));z-index:30;transform:translateX(-50%);display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100% - 32px);padding:12px 18px;border-radius:14px;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:var(--text);font-size:16px;font-weight:600;box-shadow:var(--shadow);border:.5px solid var(--glass-line)}
+.avviso{position:fixed;left:50%;top:calc(12px + var(--alto-sicuro));z-index:30;touch-action:none;-webkit-user-select:none;user-select:none;transform:translateX(-50%);display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100% - 32px);padding:12px 18px;border-radius:14px;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:var(--text);font-size:16px;font-weight:600;box-shadow:var(--shadow);border:.5px solid var(--glass-line)}
 
 /* righe che si fanno scorrere verso sinistra per eliminare: pasti, alimenti, reparti */
 .sw{position:relative;overflow:hidden}
@@ -498,7 +502,7 @@ details.aiuto li{margin-top:6px}
 .qty__scrivi{display:flex;align-items:center;gap:4px;padding:0 4px}
 .qty__in{width:64px;height:36px;padding:0 4px;border:0;border-radius:8px;background:var(--card);color:var(--text);font:600 17px/1 var(--font);text-align:center;box-shadow:inset 0 0 0 2px var(--accent);-webkit-appearance:none;appearance:none}
 .qty__in:focus{outline:none}
-.qty__u{color:var(--text2);font-size:14px;white-space:nowrap}
+.qty__u{max-width:clamp(36px,16vw,120px);overflow:hidden;color:var(--text2);font-size:14px;white-space:nowrap;text-overflow:ellipsis}
 .amount__in{width:100%;max-width:150px;height:60px;padding:0 6px;border:0;border-radius:12px;background:var(--card);color:var(--text);font:700 40px/1 var(--font);text-align:center;box-shadow:inset 0 0 0 .5px var(--line);-webkit-appearance:none;appearance:none}
 .amount__in:focus{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}
 .amount__u{color:var(--text2);font-size:20px}

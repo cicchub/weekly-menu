@@ -78,7 +78,7 @@ const G = 'giornate/2026-11.json';
   });
   await prova('regole vere: alternativa e stima del pasto libero si confrontano intere', () => {
     const b = file(giorno({}, {})); b.giornate['2026-11-14'].pasti.colazione.alternative = { v1: { alimenti: { x: { cibo: 'pane', g: 50 } } } };
-    b.giornate['2026-11-14'].pasti.colazione.stima = { kcal: 500, proteine: 20, carboidrati: 60, grassi: 15, fibre: 3 };
+    b.giornate['2026-11-14'].pasti.colazione.stima = { kcal: 500, grassi: 15, carboidrati: 60, fibre: 3, proteine: 20 };
     const l = clona(b); const r = clona(b); const dl = l.giornate['2026-11-14'].pasti.colazione; const dr = r.giornate['2026-11-14'].pasti.colazione;
     dl.alternative.v1.alimenti.x.g = 60; dr.alternative.v1.alimenti.y = { cibo: 'miele', g: 10 };
     dl.stima.kcal = 600; dr.stima.proteine = 30;
@@ -290,9 +290,12 @@ const G = 'giornate/2026-11.json';
     await sleep(60); b.arch.occupato(true); /* il pannello si apre mentre sta scaricando */
     await p; f.ctl.ritardo = 0;
     assert.strictEqual(gB().a0.g, 410, 'niente scritto mentre il pannello è aperto');
+    assert.strictEqual(b.arch.libero(), false);
     b.arch.occupato(true, 'campo'); b.arch.occupato(false); /* il pannello si chiude, ma un campo è ancora in scrittura */
+    assert.strictEqual(b.arch.libero(), false, 'il campo tiene ancora ferma la sincronizzazione');
     await sleep(50); assert.strictEqual(gB().a0.g, 410);
     b.arch.occupato(false, 'campo');
+    assert.strictEqual(b.arch.libero(), true);
     for (let i = 0; i < 50 && gB().a0.g !== 420; i++) await sleep(20);
     assert.strictEqual(gB().a0.g, 420);
   });
