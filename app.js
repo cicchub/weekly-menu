@@ -1358,7 +1358,7 @@ function viewImporta() {
   if (!state.imp) state.imp = nuovaImportazione();
   const I = state.imp;
   const root = h('div');
-  aggiungi(root, testata('Importa', 'Il piano della settimana', null,
+  aggiungi(root, testata('Importa', 'Il piano dei giorni che scegli', null,
     bottoneIndietro()));
   const area = h('textarea', { class: 'field area', rows: '8', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', placeholder: 'Incolla qui il piano che ti ha dato Claude', 'aria-label': 'Testo del piano', 'data-k': 'imp-testo' });
   area.value = I.testo;
@@ -1403,7 +1403,7 @@ function riepilogo(I) {
   /* la settimana, giorno per giorno: calorie del piano contro l'obiettivo */
   if (A.giorni.length) {
     const anag = C ? Object.assign({}, ANAG, C.alimentiNuovi) : null;
-    aggiungi(out, h('p', { class: 'sub', text: 'La settimana' }), h('div', { class: 'card' }, A.giorni.map((g) => {
+    aggiungi(out, h('p', { class: 'sub', text: A.date.length === 1 ? 'Il giorno del piano' : 'I ' + A.date.length + ' giorni del piano' }), h('div', { class: 'card' }, A.giorni.map((g) => {
       const t = TIPI.find((x) => x.id === g.tipo);
       let dett = null;
       if (C && C.giorni[g.data]) {
@@ -1438,10 +1438,10 @@ function riepilogo(I) {
   if (avvisi.length) aggiungi(out, h('p', { class: 'sub', text: 'Avvisi' }), h('div', { class: 'card info' }, h('ul', { class: 'elenco' }, avvisi.map((e) => h('li', { text: e })))));
   if (st.pronto && C) {
     const pieni = giorniPieni(A);
-    const btn = h('button', { type: 'button', class: 'pill pill--wide', 'data-k': 'imp-salva', disabled: I.lavoro || (pieni.length && I.sostituisci !== true) ? true : null, onclick: () => salvaPiano(I) }, I.lavoro ? 'Salvo…' : pieni.length ? 'Sostituisci la settimana e salva' : 'Salva il piano');
+    const btn = h('button', { type: 'button', class: 'pill pill--wide', 'data-k': 'imp-salva', disabled: I.lavoro || (pieni.length && I.sostituisci !== true) ? true : null, onclick: () => salvaPiano(I) }, I.lavoro ? 'Salvo…' : pieni.length ? (pieni.length === 1 ? 'Sostituisci quel giorno e salva' : 'Sostituisci quei giorni e salva') : 'Salva il piano');
     if (pieni.length) aggiungi(out, h('div', { class: 'card info' },
-      h('p', { class: 'info__t', text: (pieni.length === 1 ? 'Un giorno di questa settimana ha' : pieni.length + ' giorni di questa settimana hanno') + ' già dei pasti' }),
-      h('p', { class: 'hint', text: 'Vuoi sostituirli con il piano nuovo? I pasti già segnati come mangiati restano com’erano.' }),
+      h('p', { class: 'info__t', text: (pieni.length === 1 ? 'Un giorno del piano ha' : pieni.length + ' giorni del piano hanno') + ' già dei pasti' }),
+      h('p', { class: 'hint', text: (pieni.length === 1 ? 'È ' : 'Sono ') + andJoin(pieni.map(giornoCorto)) + '. Vuoi ' + (pieni.length === 1 ? 'sostituirlo' : 'sostituirli') + ' con il piano nuovo? Cambiano solo ' + (pieni.length === 1 ? 'quel giorno' : 'quei giorni') + '; i pasti già segnati come mangiati restano com’erano.' }),
       h('div', { class: 'conf__v' },
         h('button', { type: 'button', class: 'pill pill--plain', 'aria-pressed': String(I.sostituisci === true), onclick: () => { I.sostituisci = true; render(); } }, 'Sì, sostituisci'),
         h('button', { type: 'button', class: 'pill pill--plain', 'aria-pressed': String(I.sostituisci === false), onclick: () => { I.sostituisci = false; render(); } }, 'No, lascia stare'))));
@@ -1468,6 +1468,12 @@ async function salvaPiano(I) {
     for (const [k, day] of Object.entries(C.giorni)) { const vecchio = giornoSalvato(k); scriviGiorno(k, vecchio ? P.sostituisci(vecchio, day) : day); mesi.add(meseDi(k)); }
     for (const mk of mesi) if (!salvaFile('giornate/' + mk + '.json', db.mesi[mk], 'piano dal ' + ddmm(A.dal))) tuttoOk = false;
     if (!salvaFile('settimane/' + A.dal + '.json', C.settimana, 'piano dal ' + ddmm(A.dal))) tuttoOk = false;
+    /* i piani di prima che coprivano alcuni di questi giorni perdono le schiscette di quei giorni */
+    for (const [dal, s] of Object.entries(db.settimane)) {
+      if (dal === A.dal || !(s.dal <= A.al && s.al >= A.dal)) continue;
+      const t = P.togliGiorniDaPreparazioni(s, A.date);
+      if (t.cambiato && !salvaFile('settimane/' + dal + '.json', t.settimana, 'piano dal ' + ddmm(dal) + ': preparazioni')) tuttoOk = false;
+    }
     carica();
     rigeneraSpesa(A.dal, A.al, true);
     state.imp = null; state.settimana = mondayOf(A.dal);
@@ -1510,9 +1516,11 @@ function viewWeek() {
   }
   aggiungi(root, h('section', { class: 'sect' }, card), h('p', { class: 'lead', text: 'Tocca un giorno per aprirlo. In evidenza solo i giorni con almeno un valore lontano dall’intervallo: «vicino» va bene così.' }));
 
-  /* sessioni di preparazione dei piani di questa settimana */
-  const piani = Object.values(db.settimane).filter((s) => s.dal <= week[6] && s.al >= week[0]);
-  const sessioni = piani.flatMap((s) => P.calcolaPreparazioni(s, getDay, ANAG)).sort((a, b) => a.data.localeCompare(b.data));
+  /* sessioni di preparazione: quelle in cui si cucina in questa settimana e quelle che preparano schiscette di questa
+     settimana, anche se il piano comincia o finisce nella settimana prima o dopo */
+  const dentro = (d) => d >= week[0] && d <= week[6];
+  const sessioni = Object.values(db.settimane).flatMap((s) => P.calcolaPreparazioni(s, getDay, ANAG))
+    .filter((s) => dentro(s.data) || s.piatti.some((x) => x.schiscette.some((b) => dentro(b.data)))).sort((a, b) => a.data.localeCompare(b.data));
   if (sessioni.length) {
     aggiungi(root, h('section', { class: 'sect' }, h('div', { class: 'sect__head' }, h('h2', { text: 'Preparazioni' })),
       sessioni.map((s) => h('div', { class: 'card prep' },
@@ -1717,7 +1725,7 @@ function viewSpesa() {
       h('div', { class: 'sez__head' }, h('h3', { class: 'sez__t', text: v.sezione })),
       h('div', { class: 'card sez__righe' }, v.righe.map(([id, r, k]) => rigaSpesa(id, r, k)))));
   }
-  if (!righe.length) aggiungi(out, h('p', { class: 'lead', text: 'La lista è vuota. Quando importi un piano, qui compaiono gli alimenti della settimana; puoi aggiungere anche righe tue.' }));
+  if (!righe.length) aggiungi(out, h('p', { class: 'lead', text: 'La lista è vuota. Quando importi un piano, qui compaiono gli alimenti del piano; puoi aggiungere anche righe tue.' }));
   else aggiungi(out, lista);
   if (spesaSelezione) {
     const n = spesaSelezione.size;
@@ -1728,7 +1736,7 @@ function viewSpesa() {
     gesti(lista);
     aggiungi(out, h('p', { class: 'hint', text: 'Tocca un alimento per aprirlo, una riga tua per cambiarne il testo; tieni premuto un alimento per cambiare il testo della riga. Trascina una riga con la maniglia per spostarla, anche in un altro reparto, pure se è vuoto; l’ordine dei reparti si cambia in Alimenti → Reparti. Fai scorrere una riga verso sinistra per eliminarla. Le righe spuntate scendono in fondo e si cancellano da sole un’ora dopo.' }));
     if (ultimo) aggiungi(out, h('div', { class: 'acts' }, h('button', { type: 'button', class: 'pill pill--plain', onclick: () => { rigeneraSpesa(ultimo.dal, ultimo.al); avviso('Righe dal piano rigenerate. Le tue sono rimaste, e l’ordine pure.'); render(); } }, icon('refresh-cw'), 'Rigenera dal piano')),
-      h('p', { class: 'lead', text: 'Le righe con i pasti sotto vengono dal piano dal ' + dayMonth(ultimo.dal) + ' al ' + dayMonth(ultimo.al) + ': totale della settimana, senza pasti liberi, alternative e pasti già mangiati. Rigenerando cambiano solo quelle; quelle che hai eliminato tornano solo con un piano nuovo.' }));
+      h('p', { class: 'lead', text: 'Le righe con i pasti sotto vengono dal piano dal ' + dayMonth(ultimo.dal) + ' al ' + dayMonth(ultimo.al) + ': totale del piano, senza pasti liberi, alternative e pasti già mangiati. Rigenerando cambiano solo quelle; quelle che hai eliminato tornano solo con un piano nuovo.' }));
   }
   return out;
 }

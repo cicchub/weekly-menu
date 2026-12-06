@@ -20,7 +20,9 @@ Alla fine ogni file scrive quante prove sono riuscite e quante fallite; se una f
 - l'importazione: riconoscimento degli alimenti (codice a barre, nome identico, nome simile con la domanda, nomi con e
   senza la marca tra parentesi, nomi precedenti, il nome attuale che vince su un nome precedente), errori del testo,
   virgolette tipografiche, nomi dei pasti scritti in altro modo, tipi di giornata;
-- la sostituzione di una settimana, con i pasti già mangiati che restano;
+- piani di quanti giorni vuoi (anche a cavallo di settimane, mesi e anni), con le date valide e in ordine; la
+  sostituzione dei soli giorni del piano, con i pasti già mangiati che restano; le preparazioni di un piano di prima che
+  perdono le schiscette dei giorni del piano nuovo; la spesa rifatta da capo con un piano nuovo;
 - gli obiettivi a intervalli e lo stato di ogni valore (in obiettivo, vicino, lontano), con il passaggio dagli obiettivi di prima;
 - i consigli, compreso lo shake proteico;
 - la lista della spesa: quantità e confezioni, pasti in cui si mangia («e altri N»), reparti modificabili e ordine

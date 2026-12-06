@@ -79,7 +79,8 @@ function dataValida(s) {
 }
 const chiaveData = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 function spostaData(k, n) { const [y, m, d] = k.split('-').map(Number); const x = new Date(y, m - 1, d, 12); x.setDate(x.getDate() + n); return chiaveData(x); }
-function dateTra(dal, al) { const out = []; for (let k = dal; k <= al && out.length < 40; k = spostaData(k, 1)) out.push(k); return out; }
+/* tutte le date da dal ad al, comprese: nessun limite di giorni (le date valide e in ordine fanno finire il giro) */
+function dateTra(dal, al) { const out = []; if (!dataValida(dal) || !dataValida(al)) return out; for (let k = dal; k <= al; k = spostaData(k, 1)) out.push(k); return out; }
 const dataBreve = (k) => k.slice(8, 10) + '/' + k.slice(5, 7);
 function quantita(g) {
   if (g >= 1000) return virgola(tondo(g / 1000, g >= 10000 ? 0 : 1)) + ' kg';
@@ -321,7 +322,7 @@ function haContenuto(day) {
   if (!isObj(day) || !isObj(day.pasti)) return false;
   return Object.values(day.pasti).some((m) => isObj(m) && (m.libero || m.mangiato || vociDi(m).length > 0));
 }
-/* la settimana nuova sostituisce la vecchia, ma i pasti già mangiati restano com'erano */
+/* il giorno del piano nuovo sostituisce quello di prima, ma i pasti già mangiati restano com'erano */
 function sostituisci(vecchio, nuovo) {
   const out = clona(nuovo);
   if (isObj(vecchio) && isObj(vecchio.pasti)) {
@@ -448,7 +449,8 @@ function analizza(testo, ctx) {
     return out;
   };
 
-  /* settimana e giorni */
+  /* le date del piano: «settimana.dal» e «settimana.al» sono il primo e l'ultimo giorno, quanti giorni vuoi
+     (anche a cavallo di due settimane, oggi compreso); si controlla solo che siano date valide e in ordine */
   const giorni = Array.isArray(dati.giorni) ? dati.giorni : null;
   if (!giorni || !giorni.length) { err('Manca l’elenco "giorni".'); return A; }
   const s = isObj(dati.settimana) ? dati.settimana : {};
@@ -459,15 +461,14 @@ function analizza(testo, ctx) {
     else avv('Manca "settimana": uso le date dei giorni.');
     dal = dateGiorni[0]; al = dateGiorni[dateGiorni.length - 1];
   }
-  if (!dal || !al) { err('Non trovo le date della settimana.'); return A; }
+  if (!dal || !al) { err('Non trovo le date del piano.'); return A; }
   if (al < dal) { err('"settimana": "al" viene prima di "dal".'); return A; }
   A.dal = dal; A.al = al; A.date = dateTra(dal, al);
-  if (A.date.length > 7) { err('Il piano copre ' + A.date.length + ' giorni: al massimo 7.'); return A; }
   const visti = new Set();
   for (const g of giorni) {
     if (!isObj(g) || !dataValida(g.data)) { err('Un giorno non ha una "data" valida, nel formato AAAA-MM-GG.'); continue; }
     const dove = dataBreve(g.data);
-    if (g.data < dal || g.data > al) { err(dove + ': la data è fuori dalla settimana del piano.'); continue; }
+    if (g.data < dal || g.data > al) { err(dove + ': la data è fuori dalle date del piano (da ' + dataBreve(dal) + ' a ' + dataBreve(al) + ').'); continue; }
     if (visti.has(g.data)) { err(dove + ': il giorno compare due volte.'); continue; }
     visti.add(g.data);
     const tipo = typeof g.tipo === 'string' ? normalizza(g.tipo) : '';
@@ -646,6 +647,24 @@ function costruisci(A, risposte, ctx) {
 }
 
 /* ---------- preparazioni: quantità calcolate dai pasti del piano ---------- */
+/* un piano nuovo che copre alcuni giorni di un piano di prima: le schiscette di quei giorni ora appartengono al piano nuovo
+   e si tolgono dalle preparazioni di quello di prima; un piatto senza più schiscette sparisce, e così una sessione senza
+   piatti. Restituisce { settimana (una copia), cambiato } */
+function togliGiorniDaPreparazioni(settimana, date) {
+  const via = new Set(date || []); const s = clona(settimana); let cambiato = false;
+  if (!isObj(s) || !Array.isArray(s.preparazioni)) return { settimana: s, cambiato };
+  s.preparazioni = s.preparazioni.filter((p) => {
+    if (!isObj(p) || !Array.isArray(p.piatti)) return true;
+    p.piatti = p.piatti.filter((x) => {
+      if (!isObj(x) || !Array.isArray(x.per)) return true;
+      const resto = x.per.filter((q) => !(isObj(q) && via.has(q.data)));
+      if (resto.length !== x.per.length) { cambiato = true; x.per = resto; }
+      return resto.length > 0;
+    });
+    return p.piatti.length > 0;
+  });
+  return { settimana: s, cambiato };
+}
 function calcolaPreparazioni(settimana, giornoDi, anagrafica) {
   const out = [];
   for (const p of (isObj(settimana) && Array.isArray(settimana.preparazioni) ? settimana.preparazioni : [])) {
@@ -945,7 +964,7 @@ function pulisciSpesa(spesa, adesso) {
   const t = togliRighe(s, via);
   return { spesa: t.spesa, cambiato: true, tolte: t.tolte };
 }
-/* le righe «dal piano»: totale della settimana per alimento, senza pasti liberi, alternative e pasti già mangiati.
+/* le righe «dal piano»: totale del piano per alimento, senza pasti liberi, alternative e pasti già mangiati.
    date[i] è la data di giorni[i]: serve a dire quando si mangia («lun pranzo») */
 function righeSpesa(giorni, anagrafica, date) {
   const tot = {}; const quando = {};
@@ -1245,7 +1264,7 @@ const Piano = {
   MACRO, NOMI_MACRO, DURATA_SPUNTA, proponiReparto, PASTI, ID_PASTI, REPARTI, BANCO, VICINO, OBIETTIVI_INIZIALI,
   chiaveNome, idDaNome, dateTra, quantita,
   MARCHE, marcheNote, proponiNome, valori, zero, perGrammi, vociDi, alimentoVoce, valoriUguali, bloccaValori, sbloccaPasto, totaleVoci, totalePasto, totaleGiorno, intervalliDi, vicinoDi, valuta, lontani, descriviStato, migraObiettivi,
-  giornoVuoto, regoleUnione, haContenuto, sostituisci, estrai, analizza, stato, costruisci, calcolaPreparazioni,
+  giornoVuoto, regoleUnione, haContenuto, sostituisci, estrai, analizza, stato, costruisci, calcolaPreparazioni, togliGiorniDaPreparazioni,
   repartoDi, repartiValidi, impostaReparti, repartiInUso, rinominaReparto, eliminaReparto, aggiungiReparto, migraAlimenti, righeSpesa, titoloSpesa, quandoSpesa, vistaRiga,
   unitaDi, unitaValida, quantitaDi, quantitaParti, siglaUnita, passoDi, inUnita, daUnita, cerca, leggiEtichetta, pulisciSpesa, migraSpesa, sezioneDi, vistaSpesa, ordinaSpesa, aggiornaSpesa, aggiungiRiga, togliRighe, rimettiRighe,
   eShake, consigli,
